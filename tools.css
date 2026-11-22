@@ -1,0 +1,255 @@
+.nl-tools {
+    color: #203653
+}
+
+.nl-tools-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.05fr;
+    gap: 18px
+}
+
+.nl-tool-card {
+    background: #fff;
+    border: 1px solid #dce8f7;
+    border-radius: 18px;
+    padding: 20px;
+    box-shadow: 0 8px 25px #193e6e0b
+}
+
+.nl-tool-card h2,
+.nl-tool-card h3 {
+    margin: 0 0 7px;
+    color: #15345d
+}
+
+.nl-tool-card p {
+    margin: 0 0 13px;
+    color: #667b98;
+    font-size: 13px;
+    line-height: 1.55
+}
+
+.nl-tool-field {
+    display: grid;
+    gap: 6px;
+    margin: 10px 0;
+    font-size: 13px;
+    font-weight: 700
+}
+
+.nl-tool-field input,
+.nl-tool-field select,
+.nl-tool-field textarea {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #cadcf2;
+    border-radius: 10px;
+    font: inherit;
+    font-weight: 400
+}
+
+.nl-tool-field textarea {
+    min-height: 78px;
+    resize: vertical
+}
+
+.nl-wheel-zone {
+    min-height: 330px;
+    display: grid;
+    place-items: center;
+    position: relative
+}
+
+.nl-wheel {
+    width: min(300px, 75vw);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 10px solid #fff;
+    box-shadow: 0 0 0 3px #2e83ee, 0 15px 35px #1b66bd33;
+    position: relative;
+    transition: transform 4s cubic-bezier(.16, .85, .2, 1)
+}
+
+.nl-wheel:after {
+    content: '✦';
+    position: absolute;
+    inset: 36%;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #136ee7;
+    color: #fff;
+    border: 6px solid #fff;
+    font-size: 31px
+}
+
+.nl-pointer {
+    position: absolute;
+    z-index: 2;
+    top: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 19px solid transparent;
+    border-right: 19px solid transparent;
+    border-top: 38px solid #ffae29
+}
+
+.nl-member-list {
+    max-height: 270px;
+    overflow: auto;
+    border: 1px solid #e0eaf7;
+    border-radius: 12px;
+    padding: 6px
+}
+
+.nl-member {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px;
+    border-bottom: 1px solid #edf3fa;
+    font-size: 13px;
+    cursor: pointer
+}
+
+.nl-member:last-child {
+    border: 0
+}
+
+.nl-btn {
+    border: 0;
+    border-radius: 11px;
+    padding: 11px 15px;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+    background: #176fe8;
+    color: #fff
+}
+
+.nl-btn:disabled {
+    opacity: .55;
+    cursor: not-allowed
+}
+
+.nl-btn.soft {
+    background: #eef5ff;
+    color: #1766c8
+}
+
+.nl-result {
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 12px;
+    background: #eef7ff;
+    color: #175aaf;
+    font-weight: 700;
+    text-align: center
+}
+
+.nl-tool-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px
+}
+
+.nl-tool-table th,
+.nl-tool-table td {
+    padding: 10px;
+    border-bottom: 1px solid #eaf0f8;
+    text-align: left
+}
+
+.nl-tool-table th {
+    color: #617795
+}
+
+.nl-full {
+    margin-top: 18px
+}
+
+.nl-forum {
+    max-width: 900px;
+    margin: auto
+}
+
+.nl-forum-compose {
+    background: #fff;
+    border: 1px solid #dce8f7;
+    border-radius: 18px;
+    padding: 18px;
+    margin-bottom: 16px
+}
+
+.nl-post {
+    background: #fff;
+    border: 1px solid #dce8f7;
+    border-radius: 15px;
+    padding: 16px;
+    margin: 12px 0
+}
+
+.nl-post-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px
+}
+
+.nl-post-head b {
+    color: #173961
+}
+
+.nl-post small {
+    color: #7184a0
+}
+
+.nl-post-body {
+    white-space: pre-wrap;
+    line-height: 1.6;
+    color: #30496a
+}
+
+.nl-empty {
+    padding: 26px;
+    text-align: center;
+    color: #7184a0;
+    background: #fff;
+    border: 1px dashed #cbdcf1;
+    border-radius: 15px
+}
+
+.nl-two {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px
+}
+
+.nl-pill {
+    display: inline-block;
+    padding: 4px 8px;
+    border-radius: 99px;
+    background: #eef5ff;
+    color: #1766c8;
+    font-size: 12px;
+    font-weight: 700
+}
+
+@media(max-width:800px) {
+
+    .nl-tools-grid,
+    .nl-two {
+        grid-template-columns: 1fr
+    }
+
+    .nl-wheel-zone {
+        min-height: 280px
+    }
+}
+/* Bài nhóm: nội dung dài và danh sách thành viên */
+.nl-tool-card details { cursor:pointer; max-width:420px; }
+.nl-tool-card details > div { overflow-wrap:anywhere; font-weight:400; }
+#nl-student-groups .nl-tool-card p { overflow-wrap:anywhere; }

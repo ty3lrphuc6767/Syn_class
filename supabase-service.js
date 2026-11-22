@@ -1,0 +1,257 @@
+'use strict';
+
+(function () {
+  const config = window.NOVALEARN_CONFIG || {};
+  const url = String(config.supabaseUrl || '').trim();
+  const anonKey = String(config.supabaseAnonKey || '').trim();
+  const configured = Boolean(
+    window.supabase &&
+    /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url) &&
+    anonKey &&
+    !/YOUR_|PLACEHOLDER|PASTE_/i.test(anonKey)
+  );
+  const client = configured ? window.supabase.createClient(url, anonKey, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  }) : null;
+
+  function fail(error, fallback) {
+    if (!error) return new Error(fallback || 'Đã xảy ra lỗi không xác định.');
+    const message = error.message || error.error_description || fallback || 'Đã xảy ra lỗi không xác định.';
+    return new Error(message);
+  }
+  function ensureClient() {
+    if (!configured || !client) throw new Error('Chưa cấu hình Supabase. Mở file supabase-config.js và điền Project URL cùng anon key.');
+    return client;
+  }
+  function usernameEmail(username) {
+    const clean = String(username || '').trim().toLowerCase();
+    return `${clean}@novalearn.school`;
+  }
+  function mapProfile(row) {
+    return {
+      id: row.id,
+      name: row.full_name || row.username || 'Người dùng OPTIFINE QUANTUESE',
+      username: row.username || String(row.id || '').slice(0, 8),
+      role: row.role || 'student',
+      className: row.class_name || '',
+      teacherCode: row.teacher_code || '',
+      subject: row.subject || '',
+      classes: Array.isArray(row.classes) ? row.classes : [],
+conductScore: Number(row.conduct_score ?? 100),
+createdAt: row.created_at || new Date().toISOString()
+    };
+  }
+  function mapSchedule(row) {
+    return {
+      id: row.id, day: Number(row.day), period: Number(row.period),
+      start: String(row.start_time || '').slice(0, 5), end: String(row.end_time || '').slice(0, 5),
+      subject: row.subject, teacherId: row.teacher_id, teacherName: row.teacher_name || '',
+      className: row.class_name, room: row.room || '', note: row.note || ''
+    };
+  }
+  function mapAssignment(row) {
+    return {
+      id: row.id, title: row.title, subject: row.subject, teacherId: row.teacher_id,
+      teacherName: row.teacher_name || '', className: row.class_name,
+      description: row.description || '', dueAt: row.due_at, maxScore: Number(row.max_score || 10),
+      createdAt: row.created_at || new Date().toISOString()
+    };
+  }
+  function mapSubmission(row, signedUrl = '') {
+    return {
+      id: row.id, assignmentId: row.assignment_id, studentId: row.student_id,
+      studentName: row.student_name || 'Học sinh', answer: row.answer || '',
+      attachmentName: row.attachment_name || '', attachmentPath: row.attachment_path || '',
+      attachmentDataUrl: signedUrl, submittedAt: row.submitted_at,
+      score: row.score === null || row.score === undefined ? null : Number(row.score),
+      feedback: row.feedback || '', gradedAt: row.graded_at || null
+    };
+  }
+  function toScheduleRow(item) {
+    return {
+      id: item.id, day: Number(item.day), period: Number(item.period),
+      start_time: item.start, end_time: item.end, subject: item.subject,
+      teacher_id: item.teacherId, teacher_name: item.teacherName,
+      class_name: item.className, room: item.room || '', note: item.note || ''
+    };
+  }
+  function toAssignmentRow(item) {
+    return {
+      id: item.id, title: item.title, subject: item.subject,
+      teacher_id: item.teacherId, teacher_name: item.teacherName,
+      class_name: item.className, description: item.description || '',
+      due_at: item.dueAt, max_score: Number(item.maxScore || 10)
+    };
+  }
+  async function loadData() {
+    const sb = ensureClient();
+    const auth = await sb.auth.getUser();
+    if (auth.error || !auth.data.user) throw fail(auth.error, 'Phiên đăng nhập đã hết hạn.');
+    const [profilesRes, schedulesRes, assignmentsRes, submissionsRes] = await Promise.all([
+      sb.from('profiles').select('*').order('created_at', { ascending: true }),
+      sb.from('schedules').select('*').order('day', { ascending: true }).order('period', { ascending: true }),
+      sb.from('assignments').select('*').order('created_at', { ascending: false }),
+      sb.from('submissions').select('*').order('submitted_at', { ascending: false })
+    ]);
+    for (const result of [profilesRes, schedulesRes, assignmentsRes, submissionsRes]) {
+      if (result.error) throw fail(result.error, 'Không tải được dữ liệu từ Supabase.');
+    }
+    const profiles = (profilesRes.data || []).map(mapProfile);
+    const user = profiles.find(profile => profile.id === auth.data.user.id);
+    if (!user) throw new Error('Tài khoản đã đăng nhập nhưng chưa có hồ sơ trong bảng profiles. Kiểm tra trigger SQL và bước tạo tài khoản quản trị.');
+
+    const rawSubmissions = submissionsRes.data || [];
+    const submissions = await Promise.all(rawSubmissions.map(async row => {
+      let signedUrl = '';
+      if (row.attachment_path) {
+        const { data, error } = await sb.storage.from('assignment-files').createSignedUrl(row.attachment_path, 3600);
+        if (!error && data?.signedUrl) signedUrl = data.signedUrl;
+      }
+      return mapSubmission(row, signedUrl);
+    }));
+    return {
+      user,
+      db: {
+        users: profiles,
+        schedules: (schedulesRes.data || []).map(mapSchedule),
+        assignments: (assignmentsRes.data || []).map(mapAssignment),
+        submissions
+      }
+    };
+  }
+  async function signIn(username, password) {
+    const sb = ensureClient();
+    const normalized = String(username || '').trim().toLowerCase();
+    // Tương thích hồ sơ Admin cũ: profile.username có thể đổi thành sinhphuc
+    // nhưng Supabase Auth vẫn giữ email admin@novalearn.school.
+    const emails = [usernameEmail(normalized)];
+    if (normalized === 'sinhphuc') emails.push('admin@novalearn.school');
+    let previousError = null;
+    for (const email of [...new Set(emails)]) {
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (!error && data?.user) return data.user;
+      previousError = error;
+      // Không thử bí danh thứ hai nếu máy chủ trả về lỗi mạng/hạn chế truy cập.
+      if (error && !/invalid login credentials|invalid credentials/i.test(error.message || '')) {
+        throw fail(error, 'Đăng nhập không thành công.');
+      }
+    }
+    throw fail(previousError, 'Tên đăng nhập hoặc mật khẩu không đúng.');
+  }
+  async function getCurrentProfile() {
+    const sb = ensureClient();
+    const auth = await sb.auth.getUser();
+    if (auth.error || !auth.data.user) throw fail(auth.error, 'Phiên đăng nhập đã hết hạn.');
+    const { data, error } = await sb.from('profiles').select('*').eq('id', auth.data.user.id).single();
+    if (error) throw fail(error, 'Không đọc được hồ sơ người dùng.');
+    return mapProfile(data);
+  }
+  async function verifyTeacherCode(teacherCode) {
+    const sb = ensureClient();
+    const { data, error } = await sb.functions.invoke('teacher-access', { body: { action: 'verify', teacherCode } });
+    if (error) {
+      let detail = data?.error || error.message;
+      if (error.context && typeof error.context.json === 'function') {
+        try { const body = await error.context.json(); if (body?.error) detail = body.error; } catch (_) {}
+      }
+      throw new Error(detail || 'Không xác minh được mã giáo viên.');
+    }
+    if (data?.error) throw new Error(data.error);
+    return data;
+  }
+  async function registerTeacher(payload) {
+    const sb=ensureClient();
+    const {data,error}=await sb.functions.invoke('teacher-access', {body:{action:'register',...payload}});
+    if(error){
+      let detail=data?.error||error.message;
+      if(error.context?.json){try{const content=await error.context.json();detail=content?.error||detail;}catch(_){}}
+      throw new Error(detail||'Không đăng ký được tài khoản giáo viên.');
+    }
+    if(data?.error)throw new Error(data.error);
+    return data;
+  }
+  async function listTeacherInvites(){
+    const sb=ensureClient();
+    const {data,error}=await sb.from('teacher_registration_codes').select('id,label,subject,classes,code_hint,expires_at,used_at,revoked_at,issued_at').order('issued_at',{ascending:false});
+    if(error)throw fail(error,'Không tải được mã giáo viên.');
+    return data||[];
+  }
+  async function signOut() {
+    if (!client) return;
+    try { await client.rpc('clear_teacher_verification'); } catch (_) {}
+    const { error } = await client.auth.signOut();
+    if (error) throw fail(error, 'Không thể đăng xuất khỏi Supabase.');
+  }
+  async function syncCollection(table, previous, current) {
+    const sb = ensureClient();
+    const mapRow = table === 'schedules' ? toScheduleRow : toAssignmentRow;
+    const before = new Map((previous || []).map(item => [item.id, item]));
+    const after = new Map((current || []).map(item => [item.id, item]));
+    const changed = [...after.values()].filter(item => {
+      const old = before.get(item.id);
+      return !old || JSON.stringify(mapRow(old)) !== JSON.stringify(mapRow(item));
+    });
+    const removed = [...before.keys()].filter(id => !after.has(id));
+    if (changed.length) {
+      const { error } = await sb.from(table).upsert(changed.map(mapRow), { onConflict: 'id' });
+      if (error) throw fail(error, `Không lưu được dữ liệu ${table} lên Supabase.`);
+    }
+    if (removed.length) {
+      const { error } = await sb.from(table).delete().in('id', removed);
+      if (error) throw fail(error, `Không xóa được dữ liệu ${table} trên Supabase.`);
+    }
+  }
+  async function manageUser(payload) {
+    const sb = ensureClient();
+    const { data, error } = await sb.functions.invoke('admin-manage-user', { body: payload });
+    if (error) {
+      let detail = data?.error || error.message;
+      if (error.context && typeof error.context.json === 'function') {
+        try { const body = await error.context.json(); if (body?.error) detail = body.error; } catch (_) {}
+      }
+      throw new Error(detail || 'Không thể quản lý tài khoản. Kiểm tra Edge Function admin-manage-user.');
+    }
+    if (data?.error) throw new Error(data.error);
+    return data;
+  }
+  async function uploadAttachment(file, assignmentId, studentId) {
+    const sb = ensureClient();
+    const safeName = String(file.name || 'bai-nop').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9._-]+/g, '_').slice(-90) || 'bai-nop';
+    const path = `${assignmentId}/${studentId}/${Date.now()}_${safeName}`;
+    const { error } = await sb.storage.from('assignment-files').upload(path, file, {
+      upsert: false, contentType: file.type || 'application/octet-stream', cacheControl: '3600'
+    });
+    if (error) throw fail(error, 'Không tải được tệp lên Supabase Storage.');
+    return path;
+  }
+  async function submitAssignment(assignmentId, answer, attachmentPath, attachmentName) {
+    const sb = ensureClient();
+    const { error } = await sb.rpc('submit_assignment', {
+      p_assignment_id: assignmentId,
+      p_answer: answer,
+      p_attachment_path: attachmentPath || null,
+      p_attachment_name: attachmentName || null
+    });
+    if (error) throw fail(error, 'Không thể nộp bài.');
+  }
+  async function gradeSubmission(submissionId, score, feedback) {
+    const sb = ensureClient();
+    const { error } = await sb.rpc('grade_submission', {
+      p_submission_id: submissionId,
+      p_score: Number(score),
+      p_feedback: feedback || ''
+    });
+    if (error) throw fail(error, 'Không thể lưu điểm.');
+  }
+  async function removeAttachment(path) {
+    if (!path || !client) return;
+    const { error } = await client.storage.from('assignment-files').remove([path]);
+    if (error) console.warn('Không xóa được tệp cũ:', error.message);
+  }
+
+  window.NovaSupabase = {
+    configured, client, usernameEmail, signIn, getCurrentProfile, verifyTeacherCode, registerTeacher, listTeacherInvites, signOut, loadData,
+    syncCollection, manageUser, uploadAttachment, submitAssignment,
+    gradeSubmission, removeAttachment
+  };
+})();
