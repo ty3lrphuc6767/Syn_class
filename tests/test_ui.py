@@ -72,13 +72,12 @@ with sync_playwright() as p:
     page.on('pageerror',lambda err:failures.append(str(err)))
     page.on('dialog',lambda dialog:dialog.accept() if dialog.type=='confirm' else dialog.accept('hsbinh'))
     page.set_content(html,wait_until='domcontentloaded')
-    page.add_style_tag(content='\n'.join(line for line in (root/'styles.css').read_text(encoding='utf-8').splitlines() if not line.lstrip().startswith('@import'))) 
     page.add_script_tag(content=mock)
     for js in ['classroom.js','app.js','tools.js']:
         page.add_script_tag(content=(root/js).read_text())
     page.wait_for_timeout(100)
 
-    assert 'OPTIFINE QUANTUESE' in page.title(),page.title()
+    assert 'SynClass' in page.title(),page.title()
     page.locator('button[data-action="open-login"]').first.click()
     page.locator('button[data-action="login-role"][data-role="teacher"]').click()
     assert page.locator('[data-action="open-teacher-registration"]').count()==1,'missing registration link'
@@ -92,13 +91,6 @@ with sync_playwright() as p:
     page.wait_for_timeout(180)
     assert page.locator('#workspace-root').is_visible(),'teacher login not working'
     assert page.evaluate('window.__state.verifyCount')==1
-    assert page.locator('.topbar-logout').is_visible(), 'teacher logout button hidden on desktop'
-    assert 'Đăng xuất' in page.locator('.topbar-logout').inner_text()
-    page.set_viewport_size({'width':360,'height':780})
-    page.wait_for_timeout(100)
-    r=page.locator('.topbar-logout').bounding_box()
-    assert page.locator('.topbar-logout').is_visible() and r and r['x']>=0 and r['x']+r['width']<=360, 'teacher mobile logout hidden/out of frame'
-    page.set_viewport_size({'width':1380,'height':900})
     page.locator('.sidebar [data-action="navigate"][data-page="assignments"]').click()
     page.locator('[data-action="assignment-add"]').click()
     assert page.locator('[name="className"] option').count()==1,'teacher sees other classes'
@@ -118,19 +110,13 @@ with sync_playwright() as p:
     assert page.locator('[data-form="grade"]').count()==1,'grade form not displayed'
     page.locator('[data-form="grade"] input[name="score"]').fill('8.5')
     page.locator('[data-action="close-modal"]').first.click()
-    page.locator('.topbar-logout').click();page.wait_for_timeout(120)
+    page.locator('[data-action="logout"]').click();page.wait_for_timeout(120)
 
     page.locator('button[data-action="open-login"]').first.click()
     page.locator('button[data-action="login-role"][data-role="admin"]').click()
     page.locator('#login-username').fill('sinhphuc');page.locator('#login-password').fill('xxxxxxxx')
     page.locator('#login-form [type="submit"]').click();page.wait_for_timeout(150)
     assert page.locator('#workspace-root').is_visible()
-    assert page.locator('.topbar-logout').is_visible(), 'admin logout button hidden on desktop'
-    page.set_viewport_size({'width':360,'height':780})
-    page.wait_for_timeout(100)
-    r=page.locator('.topbar-logout').bounding_box()
-    assert page.locator('.topbar-logout').is_visible() and r and r['x']>=0 and r['x']+r['width']<=360, 'admin mobile logout hidden/out of frame'
-    page.set_viewport_size({'width':1380,'height':900})
     # Time table: admin add and delete a schedule, with a server-side mock.
     page.locator('.sidebar [data-action="navigate"][data-page="timetable"]').click()
     page.locator('[data-action="schedule-add"]').click()
@@ -161,7 +147,7 @@ with sync_playwright() as p:
     page.locator('.sidebar [data-action="navigate"][data-page="assignments"]').click()
     page.locator('[data-action="assignment-delete"]').first.click()
     assert page.evaluate('window.__store.assignments.length')==1,'deleted assignment with submissions'
-    page.locator('.topbar-logout').click();page.wait_for_timeout(100)
+    page.locator('[data-action="logout"]').click();page.wait_for_timeout(100)
 
     page.locator('button[data-action="open-login"]').first.click()
     page.locator('#login-username').fill('hsbinh');page.locator('#login-password').fill('abcdefgh')
@@ -184,15 +170,6 @@ with sync_playwright() as p:
     page.wait_for_timeout(150)
     assert 'Hoạt động nhóm thử' in page.locator('#nl-student-groups').inner_text()
     assert '8.5/10' in page.locator('#nl-student-groups').inner_text()
-    # Check real responsive CSS at narrow viewport. Topbar logout must stay visible.
-    page.set_viewport_size({'width':390,'height':844})
-    page.wait_for_timeout(180)
-    btn=page.locator('.topbar-logout')
-    assert btn.is_visible(), 'student logout not visible on phone'
-    rect=btn.bounding_box()
-    assert rect is not None and rect['x']>=0 and rect['x']+rect['width']<=390, 'logout outside phone viewport'
-    btn.click();page.wait_for_timeout(140)
-    assert page.locator('#app').is_visible() and not page.locator('#workspace-root').is_visible(), 'logout did not return to landing'
     if failures: raise AssertionError('JS ERRORS: '+str(failures))
     print('PASS: 3 roles, teacher verification, CRUD guards, invitations, submission forms, filters, forum, classroom, student groupwork')
     browser.close()

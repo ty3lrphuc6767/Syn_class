@@ -1,6 +1,8 @@
-# OPTIFINE QUANTUESE — School Edition V2.209
+> **Lưu ý:** Gói này là bản chuẩn bị đổi thương hiệu. Tên repository và URL GitHub Pages thực tế vẫn chưa đổi. Hệ thống Supabase giữ nguyên các định danh kỹ thuật (`NOVALEARN_CONFIG`, địa chỉ email nội bộ) để tránh lỗi đăng nhập.
 
-**Website quản lý học tập** dùng GitHub Pages (HTML/CSS/JavaScript) và Supabase (Auth, PostgreSQL/RLS, Storage, Edge Functions). Website giữ chữ **OPTIFINE QUANTUESE** trên giao diện; tên kỹ thuật cũ (`NovaSupabase`, `NOVALEARN_CONFIG`, `novalearn.school`, tên PostgreSQL) vẫn giữ vì tài khoản đã tạo phụ thuộc vào chúng.
+# SynClass — School Edition V2.209
+
+**Website quản lý học tập** dùng GitHub Pages (HTML/CSS/JavaScript) và Supabase (Auth, PostgreSQL/RLS, Storage, Edge Functions). Website sử dụng nhận diện **SynClass** trên giao diện; tên kỹ thuật cũ (`NovaSupabase`, `NOVALEARN_CONFIG`, `novalearn.school`, tên PostgreSQL) vẫn giữ vì tài khoản đã tạo phụ thuộc vào chúng.
 
 ## Các chức năng
 
@@ -13,7 +15,7 @@
 
 **Đọc file [`CHAY_TRUOC_KHI_UPLOAD.md`](CHAY_TRUOC_KHI_UPLOAD.md)** trước. Nếu tạo repository GitHub mới, upload cả thư mục `supabase/functions` và `assets`, không chỉ các file `.html`/`.js`.
 
-1. Tạo repository tên `Optifine-Quantuese`, đưa toàn bộ cấu trúc ZIP lên nhánh `main` ở root.
+1. Cập nhật các tệp của repository hiện có `ty3lrphuc6767/Optifine_quantuse` trên nhánh `main`. Giữ nguyên URL Pages hiện tại cho đến khi chủ repo chủ động đổi tên.
 2. Settings → Pages → Deploy from branch → `main` → `/(root)`.
 3. Giữ `supabase-config.js` với URL và publishable key của **Supabase project hiện có**. Tuyệt đối không đưa service role, mật khẩu hoặc `.env` lên GitHub.
 4. Hai Edge Functions **phải được triển khai lên Supabase Dashboard riêng**, GitHub Pages không chạy được chúng:

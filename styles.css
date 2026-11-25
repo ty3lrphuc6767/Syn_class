@@ -8,7 +8,7 @@
 @media(max-width:760px){.site-header{height:70px;padding:0 5%;}.top-nav{display:none}.brand{min-width:0}.header-actions .btn-ghost{display:none}.header-actions .btn{padding:10px 12px}.hero{grid-template-columns:1fr;padding-top:55px;padding-bottom:65px;min-height:0}.hero-copy{padding-bottom:0}.hero h1{font-size:47px;letter-spacing:-2px}.hero-visual{min-height:480px;margin-top:5px}.chip-top{right:0;top:25px}.chip-bottom{left:0;bottom:20px}.hero-footnote{bottom:18px}.stats-band{grid-template-columns:repeat(2,1fr);gap:15px;padding:19px}.stats-band>div{border:0;padding:0}.stats-band>div:first-child{padding-left:0}.features-section{padding-top:75px;padding-bottom:60px}.section-heading h2{font-size:35px}.feature-grid{grid-template-columns:1fr 1fr;gap:10px}.feature-card{padding:18px 15px;min-height:290px}.feature-card h3{font-size:14px}.feature-card p{font-size:10px}.roles-section{padding:45px 0 65px}.role-grid{grid-template-columns:1fr}.role-card p{min-height:0}.cta-inner{padding:32px 25px;align-items:flex-start;flex-direction:column}.site-footer{flex-wrap:wrap;padding:22px 5%}.site-footer p{order:3;width:100%}.footer-copy{margin-left:auto}.auth-card{grid-template-columns:1fr;min-height:0;max-width:480px}.auth-art{display:none}.auth-form-side{padding:38px 26px 28px}.auth-close{top:14px;right:14px}.auth-heading h2{font-size:25px}.app-shell{display:block}.sidebar{height:auto;min-height:0;position:relative;padding:14px 15px;border-right:0;border-bottom:1px solid #e6edf7}.sidebar-brand{padding:0 5px 13px;border-bottom:0}.sidebar-nav{display:flex;overflow-x:auto;gap:5px;padding-top:5px}.nav-label{display:none}.nav-item{white-space:nowrap;width:auto;flex-shrink:0;padding:10px 11px}.nav-item .nav-ico{width:auto}.sidebar-bottom{display:none}.workspace-main{padding:0 15px 25px}.workspace-topbar{height:75px;margin-bottom:17px}.breadcrumb h1{font-size:19px}.date-pill{display:none}.welcome-banner{padding:22px;border-radius:17px}.welcome-banner h2{font-size:19px}.welcome-mark{display:none}.metric-grid{gap:10px}.metric-card{padding:14px}.metric-card strong{font-size:24px}.metric-card small{font-size:9px}.panel-grid{grid-template-columns:1fr}.panel{padding:16px}.assignment-grid{grid-template-columns:1fr}.toolbar{align-items:stretch}.toolbar-left,.toolbar-right{width:100%}.search-box{min-width:0;flex:1}.schedule-row{grid-template-columns:60px 4px minmax(0,1fr);gap:9px;padding:12px}.schedule-room{grid-column:3;justify-self:start}.form-grid{grid-template-columns:1fr}.form-grid .span-2{grid-column:auto}.settings-grid{grid-template-columns:1fr}.modal-body{padding:17px}.modal-head{padding:18px}.data-table{min-width:520px}}
 @media(max-width:420px){.brand-copy strong{font-size:17px}.hero h1{font-size:40px}.hero-visual{min-height:440px}.dashboard-preview{padding:16px}.floating-chip{padding:10px}.chip-top{right:-4px}.chip-bottom{left:-3px}.stats-band{gap:14px 8px}.stats-band b{font-size:20px}.feature-grid{grid-template-columns:1fr}.feature-card{min-height:245px}.role-tabs{grid-template-columns:1fr}.role-tab{padding:9px}.auth-form-side{padding:35px 20px 22px}.workspace-main{padding-left:10px;padding-right:10px}.metric-grid{grid-template-columns:1fr 1fr}.metric-card strong{font-size:22px}.welcome-banner{padding:19px}.toolbar .btn{flex:1}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
-/* OPTIFINE QUANTUESE: tên mới dài hơn tên cũ, không để logo lấn phần điều hướng. */
+/* SynClass: tên mới dài hơn tên cũ, không để logo lấn phần điều hướng. */
 .brand-copy { min-width:0; }
 .site-header .brand-copy strong { font-size:16px; letter-spacing:-.55px; }
 .sidebar-brand .brand-copy strong { font-size:13px; letter-spacing:-.45px; }
@@ -18,59 +18,4 @@
   .site-header .brand-copy strong { font-size:13px; }
   .site-header .brand-copy small { letter-spacing:1px; }
   .site-header .brand-mark { width:36px; height:36px; }
-}
-
-/* FIX 2026-11-22: Đăng xuất luôn có chữ và luôn nhìn thấy trên cả desktop lẫn mobile. */
-.sidebar .logout-button {
-  flex: 0 0 auto;
-  width: auto;
-  min-width: 82px;
-  height: 36px;
-  padding: 0 9px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border: 1px solid #ffd6dd;
-  background: #fff0f2;
-  color: #b8304e;
-  font-size: 11px;
-  font-weight: 800;
-}
-.sidebar .logout-button:hover, .topbar-logout:hover {
-  background: #ffe3e8;
-  border-color: #f9bec9;
-}
-.topbar-right .topbar-logout {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  white-space: nowrap;
-  min-height: 36px;
-  color: #b8304e;
-  font-weight: 800;
-}
-@media (max-width: 760px) {
-  .workspace-topbar {
-    height: auto;
-    min-height: 75px;
-    padding: 12px 0 15px;
-    flex-wrap: wrap;
-    row-gap: 12px;
-    align-items: center;
-  }
-  .workspace-topbar .breadcrumb { flex: 1 1 100%; min-width: 0; }
-  .workspace-topbar .topbar-right {
-    width: 100%;
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .workspace-topbar .topbar-right .user-avatar { margin-left: auto; }
-}
-@media (max-width: 360px) {
-  .workspace-topbar .topbar-right { gap: 5px; }
-  .workspace-topbar .topbar-right .btn { padding: 8px 9px; }
 }

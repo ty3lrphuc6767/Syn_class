@@ -333,8 +333,8 @@ function renderWorkspace() {
           </span>
 
           <span class="brand-copy">
-            <strong>OPTIFINE QUANTUESE</strong>
-            <small>QUANTUESE OS</small>
+            <strong>SynClass</strong>
+            <small>Kết nối tri thức</small>
           </span>
         </a>
 
@@ -361,7 +361,7 @@ function renderWorkspace() {
               </small>
             </span>
 
-            <button type="button" class="logout-button" title="Đăng xuất khỏi tài khoản" aria-label="Đăng xuất" data-action="logout">↪ <span>Đăng xuất</span></button>
+            <button class="logout-button" title="Đăng xuất" data-action="logout">↪</button>
           </div>
         </div>
       </aside>
@@ -369,7 +369,7 @@ function renderWorkspace() {
       <main class="workspace-main">
         <header class="workspace-topbar">
           <div class="breadcrumb">
-            <small>OPTIFINE QUANTUESE / ${esc(roleLabel(currentUser.role).toUpperCase())}</small>
+            <small>SynClass / ${esc(roleLabel(currentUser.role).toUpperCase())}</small>
             <h1>${esc(pageTitles[activePage] || 'Tổng quan')}</h1>
           </div>
 
@@ -392,11 +392,6 @@ function renderWorkspace() {
             </span>
 
             <span class="user-avatar">${esc(initials(currentUser.name))}</span>
-
-            <button type="button" class="btn btn-danger btn-sm topbar-logout"
-              data-action="logout" aria-label="Đăng xuất khỏi tài khoản" title="Đăng xuất khỏi tài khoản">
-              <span aria-hidden="true">↪</span> Đăng xuất
-            </button>
           </div>
         </header>
 
@@ -676,7 +671,7 @@ function renderDashboard() {
 
         <p>
           ${currentUser.role === 'admin'
-            ? 'Theo dõi hoạt động học tập và quản lý mọi dữ liệu trên OPTIFINE QUANTUESE.'
+            ? 'Theo dõi hoạt động học tập và quản lý mọi dữ liệu trên SynClass.'
             : 'Quản lý lớp học, giao bài và hỗ trợ học sinh tiến bộ mỗi ngày.'}
         </p>
       </div>
@@ -1603,8 +1598,8 @@ function renderLogin() {
         <aside class="auth-art">
           <a class="brand" href="#top">
             <span class="brand-copy">
-              <strong>OPTIFINE QUANTUESE</strong>
-              <small>QUANTUESE OS</small>
+              <strong>SynClass</strong>
+              <small>Kết nối tri thức</small>
             </span>
           </a>
 
@@ -1618,7 +1613,7 @@ function renderLogin() {
 
           <div class="auth-heading">
             <div class="eyebrow">WELCOME BACK</div>
-            <h2 id="auth-title">Đăng nhập OPTIFINE QUANTUESE</h2>
+            <h2 id="auth-title">Đăng nhập SynClass</h2>
             <p>${hint}</p>
           </div>
 
@@ -1683,8 +1678,8 @@ function renderTeacherRegistration() {
         <aside class="auth-art">
           <a class="brand" href="#top">
             <span class="brand-copy">
-              <strong>OPTIFINE QUANTUESE</strong>
-              <small>QUANTUESE OS</small>
+              <strong>SynClass</strong>
+              <small>Kết nối tri thức</small>
             </span>
           </a>
 
@@ -2784,7 +2779,7 @@ function exportData(){
   const a=document.createElement('a');
 
   a.href=url;
-  a.download=`OPTIFINE QUANTUESE-backup-${todayKey()}.json`;
+  a.download=`SynClass-backup-${todayKey()}.json`;
 
   document.body.append(a);
   a.click();
@@ -2983,19 +2978,14 @@ document.addEventListener('click',event=>{
   }
 
   if(action==='logout'){
-    // Khi có nhiều nút đăng xuất (thanh bên + thanh trên), chặn nhấn lặp.
-    if (target.disabled) return;
-    const logoutButtons = [...document.querySelectorAll('[data-action="logout"]')];
-    logoutButtons.forEach(button => { button.disabled = true; });
+    target.disabled = true;
     window.NovaSupabase.signOut()
       .then(()=>{
         returnLanding();
         toast('Đã đăng xuất an toàn.','success');
       })
       .catch(error=>{
-        logoutButtons.forEach(button => {
-          if (button.isConnected) button.disabled = false;
-        });
+        target.disabled = false;
         toast('Không thể đăng xuất: ' + (error.message || String(error)), 'error');
       });
     return;

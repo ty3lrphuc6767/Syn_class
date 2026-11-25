@@ -30,7 +30,7 @@
   function mapProfile(row) {
     return {
       id: row.id,
-      name: row.full_name || row.username || 'Người dùng OPTIFINE QUANTUESE',
+      name: row.full_name || row.username || 'Người dùng SynClass',
       username: row.username || String(row.id || '').slice(0, 8),
       role: row.role || 'student',
       className: row.class_name || '',

@@ -1,8 +1,8 @@
-# OPTIFINE QUANTUESE — Báo cáo sửa lỗi & kiểm thử (22/11/2026)
+# SynClass — Báo cáo sửa lỗi & kiểm thử (22/11/2026)
 
 ## 1. Đã sửa trên frontend
 
-1. Đổi tên thương hiệu **hiển thị** trên trang chủ, đăng nhập, workspace, footer, breadcrumb, metadata và tên bản sao lưu thành `OPTIFINE QUANTUESE`; thay các khẩu hiệu chứa `Learn/Learning` (giữ tên kỹ thuật backend).
+1. Đổi tên thương hiệu **hiển thị** trên trang chủ, đăng nhập, workspace, footer, breadcrumb, metadata và tên bản sao lưu thành `SynClass`; thay các khẩu hiệu chứa `Learn/Learning` (giữ tên kỹ thuật backend).
 2. Bổ sung liên kết **Đăng ký giáo viên bằng mã** trên trang đăng nhập giáo viên (trước đây chỉ tồn tại event handler).
 3. Bổ sung thực sự các form **Nộp bài** và **Chấm bài** (mã nguồn cũ có nút nhưng thiếu hẳn nội dung modal); hiển thị câu trả lời, tệp đã nộp, điểm và phản hồi.
 4. Giữ lại tệp đính kèm khi học sinh cập nhật câu trả lời mà không tải tệp khác; giới hạn chọn tệp 4 MB; chặn sửa bài đã chấm.

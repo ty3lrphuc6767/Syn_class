@@ -1,4 +1,4 @@
-/* SƠ ĐỒ LỚP OPTIFINE QUANTUESE - 2 dãy x 7 bàn x 4 ghế; Supabase RLS. */
+/* SƠ ĐỒ LỚP SynClass - 2 dãy x 7 bàn x 4 ghế; Supabase RLS. */
 'use strict';
 
 window.NovaClassroom = (() => {

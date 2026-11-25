@@ -38,7 +38,7 @@ for p in ROOT.glob('*.sql'):
         ERRORS.append(f'Potential destructive SQL: {p.name}')
 
 front='\n'.join((ROOT/n).read_text(encoding='utf-8') for n in ('index.html','app.js','styles.css','tools.js'))
-if 'OPTIFINE QUANTUESE' not in front:ERRORS.append('Brand not found')
+if 'SynClass' not in front:ERRORS.append('Brand not found')
 if 'NovaLearn' in (ROOT/'index.html').read_text(encoding='utf-8'):ERRORS.append('Old brand in HTML')
 
 app=(ROOT/'app.js').read_text(encoding='utf-8')

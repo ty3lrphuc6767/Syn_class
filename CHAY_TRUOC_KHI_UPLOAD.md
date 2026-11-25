@@ -1,10 +1,10 @@
-# OPTIFINE QUANTUESE — Checklist triển khai
+# SynClass — Checklist triển khai
 
-## A. Github repository mới
+## A. GitHub repository hiện có
 
-1. Tạo repository `Optifine-Quantuese` (Public, nhánh `main`). Nếu upload qua GitHub web, đưa **mọi tệp HTML/CSS/JS ở cấp gốc** cùng 2 thư mục `assets/` và `supabase/` (đúng cấu trúc trong ZIP); đừng upload file ZIP như một file vào root rồi trông chờ website chạy.
+1. Mở repository hiện có `ty3lrphuc6767/Optifine_quantuse` (nhánh `main`). Cập nhật các tệp hiện có bằng nội dung trong ZIP, giữ cấu trúc thư mục. **Không xóa `.git`, dữ liệu Supabase hoặc chạy SQL lại.** Nếu upload qua GitHub web, phải giải nén trước; đừng đưa nguyên ZIP lên root.
 2. Settings → Pages → Deploy from a branch → `main` → `/(root)` → Save.
-3. Dùng link theo cấu trúc `https://<username>.github.io/Optifine-Quantuese/`. Nếu truy cập 404 thì kiểm tra Pages/triển khai; không tự ý đổi đường dẫn mã nguồn.
+3. Dùng link theo cấu trúc `https://ty3lrphuc6767.github.io/Optifine_quantuse/`. Nếu truy cập 404 thì kiểm tra Pages/triển khai; không tự ý đổi đường dẫn mã nguồn.
 
 ## B. Supabase (không tạo project mới)
 
