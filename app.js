@@ -128,6 +128,8 @@ let newTeacherCode = '';
 let selectedAssignmentFilter = '';
 let refreshingCloud = false;
 let lastCloudRefresh = 0;
+let logoutInProgress = false;
+let profileSaveInProgress = false;
 
 let remoteSnapshot = cloneData(db);
 
@@ -284,7 +286,13 @@ function returnLanding() {
   $('#auth-root').innerHTML = '';
   currentUser = null;
   activePage = 'dashboard';
-
+  modalState = null;
+  $('#modal-root').innerHTML = '';
+  selectedAssignmentFilter = '';
+  teacherInvites = [];
+  newTeacherCode = '';
+  db = { users: [], schedules: [], assignments: [], submissions: [] };
+  remoteSnapshot = cloneData(db);
   window.scrollTo({
     top: 0,
     behavior: 'smooth'
@@ -361,7 +369,7 @@ function renderWorkspace() {
               </small>
             </span>
 
-            <button class="logout-button" title="Đăng xuất" data-action="logout">↪</button>
+            
           </div>
         </div>
       </aside>
@@ -391,7 +399,54 @@ function renderWorkspace() {
               }).format(new Date())}
             </span>
 
-            <span class="user-avatar">${esc(initials(currentUser.name))}</span>
+            <div class="topbar-account" aria-label="Tài khoản đang đăng nhập">
+  <button
+    type="button"
+    class="account-menu-toggle"
+    data-action="account-menu-toggle"
+    aria-haspopup="true"
+    aria-expanded="false"
+    aria-controls="synclass-account-menu"
+    title="Mở menu tài khoản ${esc(currentUser.name)}"
+  >
+    <span class="user-avatar" aria-hidden="true">
+      ${esc(initials(currentUser.name))}
+    </span>
+
+    <span class="topbar-account-name">
+      ${esc(currentUser.name)}
+    </span>
+
+    <span class="account-menu-chevron" aria-hidden="true">
+      ⌄
+    </span>
+  </button>
+
+  <div
+    id="synclass-account-menu"
+    class="account-dropdown"
+    role="menu"
+    hidden
+  >
+    <div class="account-menu-caption">
+      ${esc(roleLabel(currentUser.role))}
+      ${currentUser.role==='student'?' · Lớp '+esc(currentUser.className):''}
+    </div>
+
+    <button type="button" data-action="open-profile" role="menuitem">
+      ✎ &nbsp; Chỉnh hồ sơ
+    </button>
+
+    <button
+      type="button"
+      data-action="logout"
+      role="menuitem"
+      class="account-menu-logout"
+    >
+      ↪ &nbsp; Đăng xuất
+    </button>
+  </div>
+</div>
           </div>
         </header>
 
@@ -2083,6 +2138,81 @@ function modalLayout(title,subtitle,body,formType,wide=false){
 }
 
 function renderModal(type,id){
+  if(type==='profile'){
+    if(!currentUser) return '';
+
+    const info = `${roleLabel(currentUser.role)}${currentUser.role==='student'?' · Lớp '+currentUser.className:''}`;
+
+    return modalLayout(
+      'Chỉnh hồ sơ',
+      'Thông tin cá nhân của tài khoản SynClass',
+      `
+      <div class="profile-intro">
+        <span class="user-avatar" aria-hidden="true">
+          ${esc(initials(currentUser.name))}
+        </span>
+
+        <div>
+          <strong>${esc(currentUser.name)}</strong>
+          <small>${esc(info)}</small>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        ${field('Họ và tên','name',currentUser.name,{
+          span:true,
+          placeholder:'Nhập tên hiển thị'
+        })}
+
+        <div class="field">
+          <label>Tên đăng nhập</label>
+          <div class="profile-readonly">
+            ${esc(currentUser.username)}
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Vai trò</label>
+          <div class="profile-readonly">
+            ${esc(roleLabel(currentUser.role))}
+          </div>
+        </div>
+
+        ${currentUser.role==='student'?`
+          <div class="field span-2">
+            <label>Lớp đang học</label>
+            <div class="profile-readonly">
+              ${esc(currentUser.className)}
+            </div>
+          </div>
+        `:''}
+
+        <div class="profile-password-heading span-2">
+          Đổi mật khẩu (tùy chọn)
+        </div>
+
+        ${field('Mật khẩu mới','password','',{
+          type:'password',
+          span:true,
+          required:false,
+          placeholder:'Bỏ trống nếu không thay đổi'
+        })}
+
+        ${field('Nhập lại mật khẩu mới','confirmPassword','',{
+          type:'password',
+          span:true,
+          required:false
+        })}
+      </div>
+
+      <p class="profile-help">
+        Tên được đồng bộ trên Supabase.
+        Vai trò và lớp không thể tự ý thay đổi.
+      </p>
+      `,
+      'profile'
+    );
+  }
   if(type==='submit'){
     if(currentUser?.role!=='student')return '';
     const a=assignmentFor(id);
@@ -2559,6 +2689,92 @@ async function handleAssignmentForm(form){
   }
 }
 
+async function handleProfileForm(form) {
+  if (profileSaveInProgress || !currentUser) return;
+
+  const v = getFormData(form);
+  const name = String(v.name || '').trim().replace(/\s+/g, ' ');
+  const password = v.password || '';
+  const confirmation = v.confirmPassword || '';
+
+  if (
+    name.length < 2 ||
+    name.length > 80 ||
+    /[\x00-\x1f\x7f]/.test(name)
+  ) {
+    return formError(
+      'Họ và tên phải từ 2 đến 80 ký tự.'
+    );
+  }
+
+  if (password || confirmation) {
+    if (password.length < 8) {
+      return formError('Mật khẩu cần ít nhất 8 ký tự.');
+    }
+
+    if (password !== confirmation) {
+      return formError('Hai mật khẩu không khớp.');
+    }
+  }
+
+  if (name === currentUser.name && !password) {
+    closeModal();
+    toast('Hồ sơ không có thay đổi.', 'info');
+    return;
+  }
+
+  profileSaveInProgress = true;
+
+  const saveButton = form.querySelector('[type="submit"]');
+
+  if (saveButton) {
+    saveButton.disabled = true;
+    saveButton.textContent = 'Đang lưu…';
+  }
+
+  let nameUpdated = false;
+
+  try {
+    if (name !== currentUser.name) {
+      const updated = await window.NovaSupabase.updateOwnProfile(name);
+
+      currentUser.name = updated;
+
+      const existing = db.users.find(
+        u => u.id === currentUser.id
+      );
+
+      if (existing) existing.name = updated;
+
+      nameUpdated = true;
+    }
+
+    if (password) {
+      await window.NovaSupabase.changeOwnPassword(password);
+    }
+
+    closeModal();
+    renderWorkspace();
+
+    toast('Đã lưu hồ sơ thành công.', 'success');
+  } catch (error) {
+    if (nameUpdated) renderWorkspace();
+
+    formError(
+      (nameUpdated
+        ? 'Đã lưu tên, nhưng đổi mật khẩu thất bại: '
+        : 'Không thể lưu hồ sơ: ') +
+      (error?.message || String(error))
+    );
+  } finally {
+    profileSaveInProgress = false;
+
+    if (saveButton?.isConnected) {
+      saveButton.disabled = false;
+      saveButton.textContent = 'Lưu thay đổi';
+    }
+  }
+}
 async function handleAccountForm(form){
   const v=getFormData(form);
   const edit=modalState?.id?db.users.find(u=>u.id===modalState.id):null;
@@ -2895,11 +3111,50 @@ function filterAccounts(){
 }
 
 document.addEventListener('click',event=>{
+  const menu = document.getElementById('synclass-account-menu');
+
+  if (menu && !event.target.closest('.topbar-account')) {
+    menu.hidden = true;
+
+    document.querySelector('.account-menu-toggle')
+      ?.setAttribute('aria-expanded', 'false');
+  }
   const target=event.target.closest('[data-action]');
   if(!target)return;
 
   const action=target.dataset.action;
   const id=target.dataset.id;
+  if (action==='account-menu-toggle') {
+    event.preventDefault();
+
+    const panel = document.getElementById('synclass-account-menu');
+
+    if (!panel) return;
+
+    panel.hidden = !panel.hidden;
+
+    target.setAttribute('aria-expanded', String(!panel.hidden));
+
+    if (!panel.hidden) {
+      panel.querySelector('[role="menuitem"]')?.focus();
+    }
+
+    return;
+  }
+
+  if (action==='open-profile') {
+    event.preventDefault();
+
+    const panel = document.getElementById('synclass-account-menu');
+
+    if (panel) panel.hidden = true;
+
+    document.querySelector('.account-menu-toggle')
+      ?.setAttribute('aria-expanded', 'false');
+
+    openModal('profile');
+    return;
+  }
 
   if(action==='open-login'){
     event.preventDefault();
@@ -2978,16 +3233,50 @@ document.addEventListener('click',event=>{
   }
 
   if(action==='logout'){
+    event.preventDefault();
+
+    const panel = document.getElementById('synclass-account-menu');
+    if (panel) panel.hidden = true;
+
+    document.querySelector('.account-menu-toggle')
+      ?.setAttribute('aria-expanded', 'false');
+
+    if (logoutInProgress || !currentUser) return;
+
+    logoutInProgress = true;
     target.disabled = true;
-    window.NovaSupabase.signOut()
-      .then(()=>{
+    target.setAttribute('aria-busy', 'true');
+    target.textContent = 'Đang đăng xuất…';
+
+    void (async () => {
+      try {
+        const result = await window.NovaSupabase.signOut();
+
         returnLanding();
-        toast('Đã đăng xuất an toàn.','success');
-      })
-      .catch(error=>{
-        target.disabled = false;
-        toast('Không thể đăng xuất: ' + (error.message || String(error)), 'error');
-      });
+
+        toast(
+          result?.localOnly
+            ? 'Đã đăng xuất khỏi thiết bị này.'
+            : 'Đã đăng xuất thành công.',
+          'success'
+        );
+      } catch (error) {
+        toast(
+          'Không thể đăng xuất: ' +
+          (error?.message || String(error)),
+          'error'
+        );
+
+        if (target.isConnected) {
+          target.disabled = false;
+          target.removeAttribute('aria-busy');
+          target.innerHTML = '↪ &nbsp; Đăng xuất';
+        }
+      } finally {
+        logoutInProgress = false;
+      }
+    })();
+
     return;
   }
 
@@ -3110,6 +3399,20 @@ document.addEventListener('click',event=>{
   if(action==='export-data'){exportData();return;}
 });
 
+document.addEventListener('keydown',event=>{
+  if (event.key !== 'Escape') return;
+
+  const panel = document.getElementById('synclass-account-menu');
+
+  if (!panel || panel.hidden) return;
+
+  panel.hidden = true;
+
+  const toggle = document.querySelector('.account-menu-toggle');
+
+  toggle?.setAttribute('aria-expanded', 'false');
+  toggle?.focus();
+});
 document.addEventListener('submit',async event=>{
   const form=event.target;
 
@@ -3130,6 +3433,7 @@ document.addEventListener('submit',async event=>{
   event.preventDefault();
 
   const type=form.dataset.form;
+  if(type==='profile')await handleProfileForm(form);
 
   if(type==='teacher-invite')await handleTeacherInviteForm(form);
   if(type==='schedule')await handleScheduleForm(form);

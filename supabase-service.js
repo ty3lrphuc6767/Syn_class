@@ -176,11 +176,85 @@ createdAt: row.created_at || new Date().toISOString()
     if(error)throw fail(error,'Không tải được mã giáo viên.');
     return data||[];
   }
+  async function updateOwnProfile(name) {
+    const sb = ensureClient();
+    const clean = String(name || '').trim().replace(/\s+/g, ' ');
+
+    const { data, error } = await sb.rpc(
+      'synclass_update_own_full_name',
+      { p_full_name: clean }
+    );
+
+    if (error) {
+      if (
+        error.code === 'PGRST202' ||
+        /Could not find the function|schema cache/i.test(error.message || '')
+      ) {
+        throw new Error(
+          'Chưa thiết lập chức năng chỉnh hồ sơ. Hãy chạy SQL trên Supabase.'
+        );
+      }
+
+      throw fail(error, 'Không thể cập nhật tên hồ sơ.');
+    }
+
+    return String(data || clean);
+  }
+
+  async function changeOwnPassword(password) {
+    const sb = ensureClient();
+
+    const { error } = await sb.auth.updateUser({
+      password
+    });
+
+    if (error) {
+      throw fail(error, 'Không thể đổi mật khẩu.');
+    }
+  }
   async function signOut() {
-    if (!client) return;
-    try { await client.rpc('clear_teacher_verification'); } catch (_) {}
-    const { error } = await client.auth.signOut();
-    if (error) throw fail(error, 'Không thể đăng xuất khỏi Supabase.');
+    const sb = ensureClient();
+
+    try {
+      let timer;
+
+      try {
+        const result = await Promise.race([
+          sb.rpc('clear_teacher_verification'),
+          new Promise((_, reject) => {
+            timer = setTimeout(
+              () => reject(new Error('Teacher verification timeout')),
+              2500
+            );
+          })
+        ]);
+
+        if (result?.error) {
+          console.warn('SynClass: teacher verification cleanup skipped', result.error);
+        }
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch (error) {
+      console.warn('SynClass: verification cleanup skipped', error);
+    }
+
+    const { error } = await sb.auth.signOut();
+
+    if (!error) return { localOnly: false };
+
+    const fallback = await sb.auth.signOut({
+      scope: 'local'
+    });
+
+    if (fallback.error) {
+      throw fail(
+        fallback.error,
+        'Không thể đăng xuất khỏi thiết bị này.'
+      );
+    }
+
+    return { localOnly: true };
   }
   async function syncCollection(table, previous, current) {
     const sb = ensureClient();
@@ -250,7 +324,7 @@ createdAt: row.created_at || new Date().toISOString()
   }
 
   window.NovaSupabase = {
-    configured, client, usernameEmail, signIn, getCurrentProfile, verifyTeacherCode, registerTeacher, listTeacherInvites, signOut, loadData,
+    configured, client, usernameEmail, signIn, getCurrentProfile, verifyTeacherCode, registerTeacher, listTeacherInvites, signOut, updateOwnProfile, changeOwnPassword, loadData,
     syncCollection, manageUser, uploadAttachment, submitAssignment,
     gradeSubmission, removeAttachment
   };

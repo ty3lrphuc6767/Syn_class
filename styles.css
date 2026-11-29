@@ -19,3 +19,190 @@
   .site-header .brand-copy small { letter-spacing:1px; }
   .site-header .brand-mark { width:36px; height:36px; }
 }
+
+/* SynClass account menu */
+.topbar-account {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.account-menu-toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 230px;
+  padding: 5px 10px 5px 5px;
+  border: 1px solid #e1eaf6;
+  border-radius: 13px;
+  background: #fff;
+  color: #253854;
+  cursor: pointer;
+}
+
+.account-menu-toggle:hover {
+  background: #f6faff;
+  border-color: #b9d7f9;
+}
+
+.account-menu-toggle:focus-visible,
+.account-dropdown button:focus-visible {
+  outline: 2px solid #1677f9;
+  outline-offset: 2px;
+}
+
+.account-menu-toggle .user-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+
+.account-menu-chevron {
+  color: #8295b0;
+  font-size: 17px;
+}
+
+.account-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 210px;
+  max-width: calc(100vw - 24px);
+  background: white;
+  border: 1px solid #dae6f4;
+  border-radius: 13px;
+  padding: 7px;
+  box-shadow: 0 14px 35px rgba(16,47,89,.16);
+  z-index: 25;
+}
+
+.account-dropdown[hidden] {
+  display: none !important;
+}
+
+.account-menu-caption {
+  padding: 8px 11px;
+  color: #8696ae;
+  font-size: 10px;
+  border-bottom: 1px solid #edf2f8;
+  margin-bottom: 5px;
+}
+
+.account-dropdown button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #2b4264;
+  padding: 11px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.account-dropdown button:hover {
+  background: #eff6ff;
+}
+
+.account-dropdown button.account-menu-logout {
+  color: #c43b54;
+}
+
+.account-dropdown button.account-menu-logout:hover {
+  background: #fff0f2;
+}
+
+.account-dropdown button[disabled] {
+  opacity: .6;
+  cursor: progress;
+}
+
+.profile-intro {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #e7eef8;
+  border-radius: 13px;
+  margin-bottom: 17px;
+  background: #f7fbff;
+}
+
+.profile-intro .user-avatar {
+  width: 48px;
+  height: 48px;
+  font-size: 16px;
+}
+
+.profile-intro strong {
+  display: block;
+  font-size: 14px;
+  color: #253854;
+}
+
+.profile-intro small {
+  display: block;
+  font-size: 11px;
+  color: #8092ad;
+  margin-top: 4px;
+}
+
+.profile-readonly {
+  background: #f4f7fc;
+  border: 1px solid #e7edf7;
+  border-radius: 9px;
+  padding: 10px 12px;
+  color: #60718c;
+  font-size: 12px;
+  min-height: 38px;
+}
+
+.profile-password-heading {
+  font-size: 12px;
+  font-weight: 800;
+  color: #2e4261;
+  border-bottom: 1px solid #edf2f7;
+  padding: 12px 0 8px;
+  margin-top: 3px;
+}
+
+.profile-help {
+  font-size: 11px;
+  color: #7689a3;
+  line-height: 1.6;
+  margin: 13px 0 0;
+}
+
+@media(max-width:760px) {
+  .topbar-account .account-menu-toggle .user-avatar {
+    display: grid !important;
+  }
+
+  .account-menu-toggle {
+    gap: 6px;
+    padding: 4px 7px 4px 4px;
+    max-width: 165px;
+  }
+
+  .account-menu-toggle .topbar-account-name {
+    max-width: 91px;
+  }
+
+  .account-dropdown {
+    width: 198px;
+  }
+}
+
+@media(max-width:420px) {
+  .account-menu-toggle .topbar-account-name {
+    max-width: 65px;
+  }
+
+  .account-menu-toggle .user-avatar {
+    width: 29px;
+    height: 29px;
+  }
+}
