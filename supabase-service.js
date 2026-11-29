@@ -10,8 +10,28 @@
     anonKey &&
     !/YOUR_|PLACEHOLDER|PASTE_/i.test(anonKey)
   );
+  // SynClass: moi tab co phien dang nhap rieng.
+  // Tab ID duoc giu khi tai lai trang.
+  const tabStorage = window.sessionStorage;
+  const tabIdStorageKey = 'synclass.auth.tab.id.v1';
+
+  let tabId = tabStorage.getItem(tabIdStorageKey);
+
+  if (!tabId) {
+    tabId = window.crypto?.randomUUID?.() ||
+      `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+    tabStorage.setItem(tabIdStorageKey, tabId);
+  }
+
   const client = configured ? window.supabase.createClient(url, anonKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+      storage: tabStorage,
+      storageKey: `synclass.auth.session.${tabId}`
+    }
   }) : null;
 
   function fail(error, fallback) {
@@ -215,6 +235,12 @@ createdAt: row.created_at || new Date().toISOString()
   async function signOut() {
     const sb = ensureClient();
 
+    const { data: authState } = await sb.auth.getSession();
+
+    if (!authState?.session) {
+      return { localOnly: true };
+    }
+
     try {
       let timer;
 
@@ -277,7 +303,34 @@ createdAt: row.created_at || new Date().toISOString()
   }
   async function manageUser(payload) {
     const sb = ensureClient();
-    const { data, error } = await sb.functions.invoke('admin-manage-user', { body: payload });
+
+    const { data: identity, error: authError } =
+      await sb.auth.getUser();
+
+    if (authError || !identity?.user) {
+      throw new Error(
+        'Phiên đăng nhập đã hết hạn. Đăng nhập lại trong tab này.'
+      );
+    }
+
+    const { data: authState, error: sessionError } =
+      await sb.auth.getSession();
+
+    if (sessionError || !authState?.session?.access_token) {
+      throw new Error(
+        'Không tìm thấy phiên đăng nhập. Hãy đăng nhập lại.'
+      );
+    }
+
+    const { data, error } = await sb.functions.invoke(
+      'admin-manage-user',
+      {
+        body: payload,
+        headers: {
+          Authorization: `Bearer ${authState.session.access_token}`
+        }
+      }
+    );
     if (error) {
       let detail = data?.error || error.message;
       if (error.context && typeof error.context.json === 'function') {

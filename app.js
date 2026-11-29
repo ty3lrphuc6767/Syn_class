@@ -2723,6 +2723,54 @@ async function handleProfileForm(form) {
     return;
   }
 
+  const authClient = window.NovaSupabase?.client;
+
+  if (!authClient) {
+    return formError('Không kết nối được Supabase.');
+  }
+
+  let check;
+
+  try {
+    check = await authClient.auth.getUser();
+  } catch (_) {
+    return formError(
+      'Không kiểm tra được phiên đăng nhập. Hãy thử lại khi có mạng.'
+    );
+  }
+
+  const verifiedUser = check.data?.user;
+
+  if (!verifiedUser) {
+    closeModal();
+    returnLanding();
+
+    toast(
+      'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại trong tab này.',
+      'error'
+    );
+
+    return;
+  }
+
+  if (check.error) {
+    return formError(
+      'Không xác minh được phiên đăng nhập: ' + check.error.message
+    );
+  }
+
+  if (verifiedUser.id !== currentUser.id) {
+    closeModal();
+    returnLanding();
+
+    toast(
+      'Phiên đã chuyển sang tài khoản khác. Vui lòng đăng nhập lại.',
+      'error'
+    );
+
+    return;
+  }
+
   profileSaveInProgress = true;
 
   const saveButton = form.querySelector('[type="submit"]');
