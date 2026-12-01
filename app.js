@@ -1955,7 +1955,12 @@ async function refreshFromCloud(showToast = true) {
 }
 
 async function loginSubmit(form) {
-  const username = form.elements.username.value.trim().toLowerCase();
+  // Use the SAME normalization for teacher login as teacher registration.
+  const enteredUsername = form.elements.username.value.trim().replace(/@novalearn\.school$/i, '');
+  const username = loginRole === 'teacher'
+    ? normalizeTeacherUsername(enteredUsername)
+    : enteredUsername.toLowerCase();
+  if (loginRole === 'teacher') form.elements.username.value = username;
   const password = form.elements.password.value;
   const code = (form.elements.teacherCode?.value || '').trim().toUpperCase();
 
@@ -1990,10 +1995,12 @@ async function loginSubmit(form) {
   }
 
   let justSignedIn = false;
+  let loginStage = 'auth';
 
   try {
     const authUser = await window.NovaSupabase.signIn(username, password);
     justSignedIn = true;
+    loginStage = 'profile';
 
     const profile = await window.NovaSupabase.getCurrentProfile();
 
@@ -2008,9 +2015,11 @@ async function loginSubmit(form) {
     }
 
     if (loginRole === 'teacher') {
+      loginStage = 'teacher-code';
       await window.NovaSupabase.verifyTeacherCode(code);
     }
 
+    loginStage = 'load-data';
     const result = await window.NovaSupabase.loadData();
     const user = result.db.users.find(item => item.id === authUser.id);
 
@@ -2038,6 +2047,14 @@ async function loginSubmit(form) {
       error?.message,
       'Đăng nhập không thành công.'
     );
+
+    if (justSignedIn) {
+      const stageName = loginStage === 'profile' ? 'ho so nguoi dung'
+        : loginStage === 'teacher-code' ? 'xac minh ma giao vien'
+        : loginStage === 'load-data' ? 'tai du lieu lop hoc'
+        : 'sau xac thuc';
+      lastLoginError = 'Mat khau da dung. Loi o buoc ' + stageName + ': ' + lastLoginError;
+    }
 
     $('#auth-root').innerHTML = renderLogin();
 
