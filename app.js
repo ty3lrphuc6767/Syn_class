@@ -1769,7 +1769,8 @@ function renderTeacherRegistration() {
             <div class="field">
               <label for="reg-user">Tên đăng nhập</label>
               <input id="reg-user" name="username" autocomplete="username"
-                placeholder="Ví dụ: gv.nguyen">
+                placeholder="Ví dụ: co_an8_8" maxlength="80" aria-describedby="reg-user-hint">
+              <span class="field-hint" id="reg-user-hint">Ví dụ: Cô_An8/8 sẽ đổi thành co_an8_8 khi đăng ký.</span>
             </div>
 
             <div class="field">
@@ -1832,13 +1833,30 @@ function setAuthError(form, message) {
   }
 }
 
+function normalizeTeacherUsername(value) {
+  // Mã lớp như 8/8 không thuộc bộ ký tự username của Supabase.
+  // Chuyển thành 8_8 đồng thời chuẩn hóa tên tiếng Việt sang ASCII.
+  return String(value || '')
+    .trim()
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[\s/\\]+/g, '_')
+    .replace(/_+/g, '_');
+}
+
 async function teacherRegistrationSubmit(form) {
   const v = getFormData(form);
 
   const code = String(v.teacherCode || '').trim();
   const name = String(v.name || '').trim();
-  const username = String(v.username || '').trim();
+  const username = normalizeTeacherUsername(v.username);
   const password = String(v.password || '');
+  // Cho giao vien thay dung ten dang nhap se duoc tao va su dung sau nay.
+  const usernameInput = $('#reg-user', form);
+  if (usernameInput) usernameInput.value = username;
 
   if (!code || !name || !username || !password) {
     setAuthError(
@@ -1851,7 +1869,7 @@ async function teacherRegistrationSubmit(form) {
   if (!/^[a-z0-9._-]{3,30}$/i.test(username)) {
     setAuthError(
       form,
-      'Tên đăng nhập cần 3–30 ký tự: chữ, số, dấu chấm, gạch dưới hoặc gạch ngang.'
+      'Tên đăng nhập sau chuẩn hóa cần 3–30 ký tự: chữ không dấu, số, dấu chấm, _ hoặc -.'
     );
     return;
   }
@@ -3492,6 +3510,18 @@ document.addEventListener('submit',async event=>{
 });
 
 document.addEventListener('input',event=>{
+  if (event.target?.closest?.('#teacher-registration-form')) {
+    const form = event.target.closest('form');
+    const error = form?.querySelector('.login-error');
+    if (error) error.textContent = '';
+    if (event.target.id === 'reg-user') {
+      const hint = form.querySelector('#reg-user-hint');
+      const normalized = normalizeTeacherUsername(event.target.value);
+      if (hint) hint.textContent = normalized && normalized !== event.target.value
+        ? 'Tên đăng nhập sẽ được tạo: ' + normalized
+        : 'Chỉ dùng chữ không dấu, số, dấu chấm, _ hoặc -.';
+    }
+  }
   if(event.target.id==='schedule-search')filterSchedule();
   if(event.target.id==='assignment-search')filterAssignments();
   if(event.target.id==='submission-search')filterSubmissions();
