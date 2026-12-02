@@ -89,7 +89,7 @@
   async function save(event) {
     event.preventDefault();
     if (busy || !editor()) return;
-    const f = event.currentTarget;
+    const f = event.target;
     const id = f.elements.question_id.value;
     const questionText = f.elements.question_text.value.trim();
     const options = ['option_a','option_b','option_c','option_d'].map(k=>f.elements[k].value.trim());
