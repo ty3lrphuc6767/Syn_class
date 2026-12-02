@@ -16,7 +16,7 @@
     const elem = document.querySelector('#nl-quiz-question-status');
     if (elem) { elem.textContent = message; elem.style.color = isError ? '#a51b35' : '#225a43'; }
   };
-  const syncClass = () => document.querySelector('#nl-wheel-class')?.value || activeClass;
+  const syncClass = () => document.querySelector('#nl-quiz-bank-class')?.value || document.querySelector('#nl-wheel-class')?.value || activeClass;
 
   function draw() {
     const list = document.querySelector('#nl-quiz-question-list');
@@ -174,7 +174,14 @@
       <span class="nl-pill">LUCKY QUIZ Â· CHá»ˆ GIÃO VIÃŠN / ADMIN</span>
       <h2>Quáº£n lÃ½ cÃ¢u há»i lá»›p <span id="nl-quiz-editor-classname"></span> <small style="font-size:12px;color:#52719a">V3</small></h2>
       <p>ThÃªm, sá»­a, xÃ³a hoáº·c táº¡m áº©n cÃ¢u há»i. GiÃ¡o viÃªn chá»‰ quáº£n lÃ½ lá»›p Ä‘Æ°á»£c phÃ¢n cÃ´ng. VÃ²ng quay sá»­ dá»¥ng ngáº«u nhiÃªn 3 cÃ¢u Ä‘ang báº­t.</p>
-      <p id="nl-quiz-question-count"></p>
+      <label class="nl-tool-field">Chá»n lá»›p Ä‘á»ƒ quáº£n lÃ½ ngÃ¢n hÃ ng cÃ¢u há»i
+  <select id="nl-quiz-bank-class">
+    <option value="8/2">8/2</option><option value="8/3">8/3</option><option value="8/4">8/4</option>
+    <option value="8/5">8/5</option><option value="8/6">8/6</option><option value="8/7">8/7</option>
+    <option value="8/8">8/8</option>
+  </select>
+</label>
+<p id="nl-quiz-question-count"></p>
       <div id="nl-quiz-question-list" class="nl-q-list"></div>
       <form id="nl-quiz-question-form" class="nl-q-form" novalidate>
         <h3 id="nl-quiz-editor-title">ThÃªm cÃ¢u há»i má»›i</h3>
@@ -201,10 +208,19 @@
       </form>
       <p id="nl-quiz-question-status" role="status" aria-live="polite"></p>`;
     host.append(container);
+    const bankClass = container.querySelector('#nl-quiz-bank-class');
+    const permitted = ['8/2','8/3','8/4','8/5','8/6','8/7','8/8'];
+    const teacherPreferred = (profileArg.classes || []).find(x => permitted.includes(x));
+    bankClass.value = profileArg.role === 'teacher' ? (teacherPreferred || '8/8') : (permitted.includes(activeClass) ? activeClass : '8/8');
+    bankClass.addEventListener('change', () => {
+      if (busy) { bankClass.value = activeClass; return; }
+      activeClass = bankClass.value;
+      void fetchQuestions();
+    });
     container.querySelector('#nl-quiz-question-form').addEventListener('submit', event => { event.preventDefault(); void save(event); });
     container.addEventListener('click', event => { void action(event); });
     host.addEventListener('change', event => {
-      if (event.target.id==='nl-wheel-class' && editor()===container && !busy) {
+      if (event.target.id==='nl-wheel-class' && editor()===container && !busy && !bankClass.value) {
         activeClass=event.target.value;
         void fetchQuestions();
       }
