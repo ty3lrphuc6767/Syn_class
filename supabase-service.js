@@ -74,6 +74,7 @@ createdAt: row.created_at || new Date().toISOString()
       id: row.id, title: row.title, subject: row.subject, teacherId: row.teacher_id,
       teacherName: row.teacher_name || '', className: row.class_name,
       description: row.description || '', dueAt: row.due_at, maxScore: Number(row.max_score || 10),
+      materials: Array.isArray(row.materials) ? row.materials : [],
       createdAt: row.created_at || new Date().toISOString()
     };
   }
@@ -100,7 +101,8 @@ createdAt: row.created_at || new Date().toISOString()
       id: item.id, title: item.title, subject: item.subject,
       teacher_id: item.teacherId, teacher_name: item.teacherName,
       class_name: item.className, description: item.description || '',
-      due_at: item.dueAt, max_score: Number(item.maxScore || 10)
+      due_at: item.dueAt, max_score: Number(item.maxScore || 10),
+      materials: Array.isArray(item.materials) ? item.materials : []
     };
   }
   async function loadData() {
@@ -341,12 +343,45 @@ createdAt: row.created_at || new Date().toISOString()
     if (data?.error) throw new Error(data.error);
     return data;
   }
+  const materialMime = {
+    pdf:'application/pdf', txt:'text/plain', csv:'text/csv',
+    doc:'application/msword', docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    xls:'application/vnd.ms-excel', xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    ppt:'application/vnd.ms-powerpoint', pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg'
+  };
+  function materialExtension(file) {
+    return String(file?.name || '').split('.').pop().toLowerCase();
+  }
+  async function uploadAssignmentMaterial(file, assignmentId, uploaderId) {
+    const sb = ensureClient();
+    const ext = materialExtension(file);
+    if (!materialMime[ext] || !file.size || file.size > 8*1024*1024) throw new Error('Tệp không hợp lệ hoặc vượt quá 8 MB.');
+    const unique = (typeof crypto !== 'undefined' && crypto.randomUUID)
+      ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const path = `${assignmentId}/${uploaderId}/${unique}.${ext}`;
+    const { error } = await sb.storage.from('assignment-materials').upload(path, file, {
+      upsert: false, contentType: materialMime[ext], cacheControl: '3600'
+    });
+    if (error) throw fail(error, 'Không tải được tài liệu bài tập lên Supabase.');
+    return {path, name: String(file.name).slice(0, 180), size: file.size, type: materialMime[ext]};
+  }
+  async function downloadAssignmentMaterial(path) {
+    const {data, error} = await ensureClient().storage.from('assignment-materials').download(path);
+    if (error || !data) throw fail(error, 'Không đọc được tài liệu. Kiểm tra quyền lớp học.');
+    return data;
+  }
+  async function removeAssignmentMaterial(path) {
+    const {error} = await ensureClient().storage.from('assignment-materials').remove([path]);
+    if (error) throw fail(error, 'Không gỡ được tệp cũ.');
+  }
+
   async function uploadAttachment(file, assignmentId, studentId) {
     const sb = ensureClient();
     const safeName = String(file.name || 'bai-nop').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9._-]+/g, '_').slice(-90) || 'bai-nop';
     const path = `${assignmentId}/${studentId}/${Date.now()}_${safeName}`;
     const { error } = await sb.storage.from('assignment-files').upload(path, file, {
-      upsert: false, contentType: file.type || 'application/octet-stream', cacheControl: '3600'
+      upsert: false, contentType: materialMime[materialExtension(file)] || file.type || 'application/octet-stream', cacheControl: '3600'
     });
     if (error) throw fail(error, 'Không tải được tệp lên Supabase Storage.');
     return path;
@@ -379,6 +414,7 @@ createdAt: row.created_at || new Date().toISOString()
   window.NovaSupabase = {
     configured, client, usernameEmail, signIn, getCurrentProfile, verifyTeacherCode, registerTeacher, listTeacherInvites, signOut, updateOwnProfile, changeOwnPassword, loadData,
     syncCollection, manageUser, uploadAttachment, submitAssignment,
+    uploadAssignmentMaterial, downloadAssignmentMaterial, removeAssignmentMaterial,
     gradeSubmission, removeAttachment
   };
 })();

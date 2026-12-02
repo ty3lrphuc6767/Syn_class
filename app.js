@@ -1028,6 +1028,27 @@ function renderScheduleGroups(list,days){
   }).join('');
 }
 
+const SYNCLASS_MATERIAL_EXTS = ['pdf','doc','docx','xls','xlsx','csv','txt','ppt','pptx','png','jpg','jpeg'];
+const SYNCLASS_MATERIAL_LIMIT = 8 * 1024 * 1024;
+const SYNCLASS_MATERIAL_MAX = 5;
+function renderAssignmentMaterialLinks(assignment) {
+  const files = Array.isArray(assignment?.materials) ? assignment.materials : [];
+  if (!files.length) return '';
+  return `<div class="assignment-materials" style="margin:10px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+    <strong style="font-size:13px;width:100%">📎 Tài liệu giáo viên giao (${files.length})</strong>
+    ${files.map(file => `
+      <button type="button" class="btn btn-outline btn-sm"
+        data-action="download-assignment-material"
+        data-id="${esc(assignment.id)}" data-path="${esc(file.path)}"
+        title="Tải xuống ${esc(file.name)}">📥 ${esc(file.name)}</button>
+    `).join('')}
+  </div>`;
+}
+function validAssignmentMaterial(file) {
+  const ext = String(file?.name || '').split('.').pop().toLowerCase();
+  return SYNCLASS_MATERIAL_EXTS.includes(ext) && file.size > 0 && file.size <= SYNCLASS_MATERIAL_LIMIT;
+}
+
 function renderAssignments(){
   const items=visibleAssignments().slice().sort((a,b)=>new Date(a.dueAt)-new Date(b.dueAt));
   const isStudent=currentUser.role==='student';
@@ -1150,6 +1171,7 @@ function renderAssignmentCards(items){
 
         <h3>${esc(a.title)}</h3>
         <p>${esc(a.description||'Không có hướng dẫn bổ sung.')}</p>
+        ${renderAssignmentMaterialLinks(a)}
 
         <div class="assignment-meta">
           <span>♙ ${esc(a.teacherName)}</span>
@@ -2261,6 +2283,7 @@ function renderModal(type,id){
       <div class="alert-note">
         <b>${esc(a.title)}</b> · ${esc(a.subject)} · Lớp ${esc(a.className)}
         <p>${esc(a.description)}</p>
+        ${renderAssignmentMaterialLinks(a)}
         <p>Hạn nộp: ${dateTimeLabel(a.dueAt)} · Điểm tối đa: ${esc(a.maxScore)}</p>
       </div>`;
     if(reviewed){
@@ -2277,7 +2300,7 @@ function renderModal(type,id){
       </div>`;
     }
     return modalLayout(old?'Cập nhật bài nộp':'Làm bài & nộp bài',
-      'Có thể chỉnh sửa trước khi giáo viên chấm. Tệp tối đa 4 MB.', `
+      'Có thể chỉnh sửa trước khi giáo viên chấm. Tệp tối đa 8 MB.', `
       ${summary}
       <div class="form-grid">
         ${field('Nội dung bài làm','answer',old?.answer||'',{
@@ -2287,8 +2310,8 @@ function renderModal(type,id){
         <div class="field span-2">
           <label for="f-attachment">Đính kèm tệp (nếu có)</label>
           <input id="f-attachment" name="attachment" type="file"
-            accept=".pdf,.txt,.png,.jpg,.jpeg,.doc,.docx,application/pdf,image/png,image/jpeg,text/plain">
-          <span class="field-hint">Cho phép PDF, TXT, PNG, JPG, DOC, DOCX; tối đa 4 MB.</span>
+            accept=".pdf,.txt,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx">
+          <span class="field-hint">Cho phép Word, Excel, CSV, PowerPoint, PDF, TXT và ảnh; tối đa 8 MB.</span>
           ${fileLink}
         </div>
       </div>
@@ -2436,6 +2459,18 @@ function renderModal(type,id){
           span:true,
           placeholder:'Mô tả yêu cầu, cách làm và tiêu chí cần chú ý...'
         })}
+        <div class="field span-2">
+          <label for="f-materialFiles">📎 Tài liệu giao cho học sinh (Word, Excel, PDF…)</label>
+          <input id="f-materialFiles" name="materialFiles" type="file" multiple
+            accept=".doc,.docx,.xls,.xlsx,.csv,.pdf,.txt,.ppt,.pptx,.png,.jpg,.jpeg">
+          <span class="field-hint">Tối đa 5 tệp/bài tập, mỗi tệp tối đa 8 MB. Học sinh thuộc đúng lớp có thể tải xuống.</span>
+          ${(item?.materials||[]).map(file => `
+            <label style="display:flex;gap:8px;align-items:center;margin-top:7px;word-break:break-word">
+              <input type="checkbox" name="removeMaterial" value="${esc(file.path)}">
+              Gỡ tệp đã giao: ${esc(file.name)}
+            </label>
+          `).join('')}
+        </div>
       </div>
 
       <div class="alert-note">
@@ -2676,6 +2711,17 @@ async function handleAssignmentForm(form){
   const v=getFormData(form);
   const maxScore=Number(v.maxScore);
   const dueAt=new Date(v.dueAt);
+  const newFiles = Array.from(form.elements.materialFiles?.files || []);
+  const oldAssignment = modalState?.id ? db.assignments.find(a=>a.id===modalState.id) : null;
+  const oldMaterials = Array.isArray(oldAssignment?.materials) ? oldAssignment.materials : [];
+  const removedPaths = new Set([...form.querySelectorAll('input[name="removeMaterial"]:checked')].map(el => el.value));
+  const remainingMaterials = oldMaterials.filter(file => !removedPaths.has(file.path));
+  if (newFiles.length + remainingMaterials.length > SYNCLASS_MATERIAL_MAX) {
+    return formError('Tối đa 5 tệp đính kèm cho mỗi bài tập. Hãy gỡ tệp cũ nếu cần.');
+  }
+  if (newFiles.some(file => !validAssignmentMaterial(file))) {
+    return formError('Tệp không hợp lệ. Chỉ nhận Word, Excel, CSV, PowerPoint, PDF, TXT, ảnh (tối đa 8 MB/tệp).');
+  }
 
   if(!String(v.title||'').trim()||!String(v.description||'').trim()){
     return formError('Nhập tên bài tập và hướng dẫn cho học sinh.');
@@ -2708,6 +2754,7 @@ async function handleAssignmentForm(form){
     description:v.description.trim(),
     dueAt:dueAt.toISOString(),
     maxScore,
+    materials: oldMaterials,
     createdAt:edit?.createdAt||new Date().toISOString()
   };
 
@@ -2715,10 +2762,35 @@ async function handleAssignmentForm(form){
   else db.assignments.unshift(item);
 
   try{
+    // Save assignment first so Storage RLS can verify its class and teacher.
     await saveDB(['assignments']);
+    const stored = edit || item;
+    const uploaded = [];
+    if (newFiles.length || removedPaths.size) {
+      try {
+        for (const file of newFiles) {
+          const material = await window.NovaSupabase.uploadAssignmentMaterial(file, stored.id, currentUser.id);
+          uploaded.push(material);
+        }
+        stored.materials = remainingMaterials.concat(uploaded);
+        await saveDB(['assignments']);
+      } catch (attachmentError) {
+        stored.materials = oldMaterials;
+        for (const file of uploaded) {
+          await window.NovaSupabase.removeAssignmentMaterial(file.path).catch(() => {});
+        }
+        throw new Error('Thông tin bài tập đã lưu, nhưng tệp đính kèm chưa cập nhật: ' + (attachmentError?.message || attachmentError));
+      }
+      // Clean up removed files only AFTER the database no longer references them.
+      for (const file of oldMaterials.filter(file => removedPaths.has(file.path))) {
+        await window.NovaSupabase.removeAssignmentMaterial(file.path).catch(error =>
+          console.warn('Chưa dọn được tệp cũ:', error?.message || error));
+      }
+    }
+    await refreshRemoteData();
     closeModal();
     renderWorkspace();
-    toast(edit?'Đã cập nhật bài tập.':'Đã giao bài tập thành công.','success');
+    toast(edit?'Đã cập nhật bài tập và tài liệu.':'Đã giao bài tập và tài liệu thành công.','success');
   }catch(error){
     formError(error.message||'Không thể lưu bài tập.');
   }
@@ -2990,13 +3062,8 @@ async function handleSubmitForm(form){
   if(!a)return formError('Không tìm thấy bài tập.');
 
   const file=form.elements.attachment?.files?.[0];
-  if(file){
-    if(file.size>4*1024*1024)return formError('Tệp vượt 4 MB, hãy chọn tệp nhỏ hơn.');
-    const permitted=['application/pdf','text/plain','image/png','image/jpeg',
-      'application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
-    if(!permitted.includes(file.type) && !/\.(pdf|txt|png|jpe?g|docx?)$/i.test(file.name)){
-      return formError('Chỉ cho phép PDF, TXT, PNG, JPG, DOC và DOCX.');
-    }
+  if(file && !validAssignmentMaterial(file)){
+    return formError('Tệp nộp bài không hợp lệ. Chỉ nhận Word, Excel, CSV, PowerPoint, PDF, TXT và ảnh, tối đa 8 MB.');
   }
 
   const existing = submissionFor(a.id, currentUser.id);
@@ -3207,6 +3274,28 @@ document.addEventListener('click',event=>{
 
   const action=target.dataset.action;
   const id=target.dataset.id;
+  if (action === 'download-assignment-material') {
+    event.preventDefault();
+    const assignment = assignmentFor(id);
+    const material = assignment?.materials?.find(file => file.path === target.dataset.path);
+    if (!material) { toast('Không tìm thấy tài liệu trong bài tập.', 'error'); return; }
+    target.disabled = true;
+    void (async () => {
+      try {
+        const blob = await window.NovaSupabase.downloadAssignmentMaterial(material.path);
+        const href = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = href;
+        a.download = material.name;
+        document.body.appendChild(a);
+        a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(href), 30000);
+      } catch (error) {
+        toast('Không tải được tài liệu: ' + (error?.message || String(error)), 'error');
+      } finally { target.disabled = false; }
+    })();
+    return;
+  }
   if (action==='account-menu-toggle') {
     event.preventDefault();
 
