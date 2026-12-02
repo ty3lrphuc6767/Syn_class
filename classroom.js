@@ -51,7 +51,8 @@ window.NovaClassroom = (() => {
 
   function roleText(id) {
     const x = extras(id);
-    const roles = Array.isArray(x.roles) ? x.roles : [];
+    const roles = Array.isArray(x.roles) ? x.roles.slice() : [];
+    if (x.roleLabel === 'Lớp phó' && !roles.includes('Lớp phó')) roles.push('Lớp phó');
     return `Tổ ${x.group || 1}${roles.length ? ' · ' + roles.join(', ') : ''}`;
   }
 
@@ -399,6 +400,7 @@ window.NovaClassroom = (() => {
             </label>
           `).join('')}
 
+          <label><input type="checkbox" name="nl-vice" ${x.roleLabel === 'Lớp phó' ? 'checked' : ''}> Lớp phó (chưa phân loại)</label>
           <div class="nl-duty-actions">
             <button class="nl-btn" data-nl="close-duty">Hủy</button>
             <button class="nl-btn primary" data-nl="apply-duty" data-id="${html(id)}">
@@ -419,7 +421,8 @@ window.NovaClassroom = (() => {
     const roles = [...popup.querySelectorAll('input[name="nl-duty"]:checked')]
       .map(e => e.value);
 
-    model.assignments[id] = { group, roles };
+    const isVice = popup.querySelector('input[name="nl-vice"]')?.checked;
+    model.assignments[id] = { group, roles, ...(isVice ? { roleLabel:'Lớp phó' } : {}) };
     changed();
   }
 

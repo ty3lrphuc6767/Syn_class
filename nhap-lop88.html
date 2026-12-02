@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SynClass · Nhập học sinh & sơ đồ lớp</title>
+<style>
+:root{color-scheme:light;--blue:#2563eb;--dark:#0c1c3d;--border:#dce5f4;--muted:#60708d;--bg:#f5f7fc}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px/1.5 system-ui,Segoe UI,Arial,sans-serif;color:var(--dark)}
+main{max-width:1130px;margin:32px auto;padding:0 18px 50px}h1{font-size:27px;margin:0 0 7px}h2{font-size:18px;margin:0 0 12px}p{margin:6px 0 13px}
+.panel{background:white;border:1px solid var(--border);border-radius:16px;padding:21px 23px;margin:16px 0;box-shadow:0 3px 14px #0c25430b}.muted{color:var(--muted)}
+.badge{display:inline-flex;padding:4px 9px;border-radius:6px;background:#eaf1ff;color:#1e4cae;font-weight:700;font-size:12px;margin-bottom:9px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}.row>*{flex-shrink:0}button,.link-btn{display:inline-block;background:var(--blue);color:white;border:0;border-radius:9px;font:inherit;padding:10px 15px;cursor:pointer;text-decoration:none;font-weight:600}button.alt,.link-btn.alt{background:#ecf1fb;color:var(--dark)}button:disabled{cursor:not-allowed;opacity:.48}
+input,select{font:inherit;max-width:100%;padding:10px;border:1px solid #bfcce4;border-radius:8px}input[type=file]{width:100%;padding:12px;background:#f9fbff}input[type=password]{min-width:260px}label{font-weight:650}label.check{font-weight:500}
+.notice{padding:12px 14px;background:#eef5ff;border-radius:9px;color:#1b3e77}.warn{background:#fff4e5;color:#825300}.error{background:#ffecee;color:#991c34}.ok{background:#ebfaf1;color:#15643b}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:15px}.deskgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.desk{border:1px solid #e0e8f4;border-radius:8px;padding:7px 4px;min-height:59px;text-align:center;background:#f8faff;font-size:12px;overflow-wrap:anywhere}.desk.empty{color:#a3afc4;background:#f6f6f8}.desk strong{display:block;font-size:12px}.desk small{display:block;font-size:11px;color:#5871a2}.row-head{text-align:left;color:#6a7c97;font-size:12px;margin:7px 0 4px}
+pre{white-space:pre-wrap;word-break:break-word;border:1px solid var(--border);border-radius:9px;background:#0d1c33;color:#e8f0ff;padding:13px;max-height:350px;overflow:auto;font:12px/1.5 Consolas,monospace}
+#login-panel[hidden],#import-panel[hidden],#seat-panel[hidden]{display:none}.meta{display:flex;flex-wrap:wrap;gap:8px}.chip{border:1px solid var(--border);padding:5px 9px;border-radius:99px;font-size:12px;color:#35527b}.top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+@media(max-width:720px){.grid2{grid-template-columns:1fr}main{margin-top:18px}h1{font-size:22px}}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><div><span class="badge">SYNCLASS · CHỈ ADMIN</span><h1>Nhập 45 học sinh & bố trí sơ đồ lớp 8/8</h1><p class="muted">Giữ tài khoản hiện có, không tự xóa dữ liệu. Danh sách học sinh được đọc từ tệp trên thiết bị, không đưa lên GitHub.</p></div><a class="link-btn alt" href="./">← SynClass</a></div>
+<section class="panel" id="auth-panel"><h2>1. Xác minh quản trị viên</h2><div class="notice" id="auth-status">Đang kiểm tra phiên đăng nhập...</div>
+ <form id="login-panel" hidden style="margin-top:12px"><div class="row"><input id="username" autocomplete="username" placeholder="Tên đăng nhập Admin" required><input id="password" type="password" autocomplete="current-password" placeholder="Mật khẩu Admin" required><button type="submit">Đăng nhập Admin</button></div></form></section>
+<section class="panel" id="import-panel" hidden><h2>2. Chọn danh sách riêng tư</h2><p>Chọn tệp <strong>SynClass_45_HOC_SINH_8_8_BAO_MAT.json</strong> đã tải từ ChatGPT. Tệp có mật khẩu ban đầu; tuyệt đối không chia sẻ công khai.</p><input type="file" id="roster" accept=".json,application/json"><p id="file-status" class="notice" style="margin-top:12px">Chưa nạp danh sách.</p>
+<div id="seat-panel" hidden><div class="meta" id="stats"></div><div class="row" style="margin:15px 0"><label for="plan">Phương án chỗ ngồi:</label><select id="plan"><option value="original">Sơ đồ 1 · Theo ảnh đã duyệt</option><option value="reverse">Sơ đồ 2 · Đảo hàng trước/sau</option><option value="swap">Sơ đồ 3 · Đổi hai dãy</option></select></div>
+<div class="notice warn"><strong>Trước khi nhập:</strong> Hệ thống có giới hạn 45 học sinh/lớp. Nếu lớp 8/8 đang có tài khoản ngoài danh sách, công cụ sẽ dừng và liệt kê để kiểm tra; không xóa hoặc đổi lớp ai. Dữ liệu chỗ ngồi cũ (nếu có) chỉ bị thay khi mày xác nhận rõ.</div>
+<div class="grid2" id="plan-view" style="margin-top:15px"></div>
+<div class="row" style="margin-top:18px"><button id="check" type="button" class="alt">Kiểm tra tài khoản hiện có</button><button id="create" type="button" disabled>Tạo tài khoản thiếu + lưu sơ đồ</button><button id="seat-only" type="button" class="alt" disabled>Chỉ thay sơ đồ (không tạo tài khoản)</button></div>
+<p class="muted">Có thể chạy lại sau khi gián đoạn: người đã có tài khoản sẽ được nhận diện theo họ tên + lớp, không tạo trùng. Tài khoản đã có không bị đổi mật khẩu.</p>
+</div></section>
+<section class="panel" id="logs-panel" hidden><h2>Nhật ký thực hiện</h2><pre id="logs" aria-live="polite"></pre></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./supabase-config.js"></script>
+<script src="./supabase-service.js?v=20261202-roster"></script>
+<script>
+'use strict';
+(()=>{
+const sb=window.NovaSupabase?.client;
+const byId=id=>document.getElementById(id);
+let roster=null,busy=false,lastChecked=false;
+const log=(msg)=>{byId('logs-panel').hidden=false;byId('logs').textContent+=`[${new Date().toLocaleTimeString('vi-VN')}] ${msg}\n`;byId('logs').scrollTop=byId('logs').scrollHeight;};
+const notice=(id,msg,type='')=>{const el=byId(id);el.textContent=msg;el.className='notice'+(type?' '+type:'');};
+function nameKey(x){return String(x||'').normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase('vi-VN');}
+function seatFor(s,plan){const base=s.seat;const aisle=Math.floor(base/28);const local=base%28;const row=Math.floor(local/4);const offset=local%4;
+ if(plan==='reverse')return aisle*28+(6-row)*4+offset;
+ if(plan==='swap')return (1-aisle)*28+local;
+ return base;
+}
+function validate(obj){
+ if(!obj||obj.schema!=='synclass-class-import-v1'||obj.className!=='8/8'||!Array.isArray(obj.students)||obj.students.length!==45)throw Error('Tệp phải chứa đúng 45 học sinh lớp 8/8 theo định dạng SynClass.');
+ const names=new Set(), users=new Set(), seats=new Set();
+ for(let i=0;i<obj.students.length;i++){
+  const s=obj.students[i], k=nameKey(s.name);
+  if(s.no!==i+1 || !k||k.length<2||names.has(k))throw Error('STT hoặc họ tên bị trùng/sai tại dòng '+(i+1));
+  if(!/^sc88_[0-9]{2}$/.test(s.username)||users.has(s.username))throw Error('Tên đăng nhập không đúng tại STT '+s.no);
+  if(typeof s.password!=='string'||s.password.length<12)throw Error('Thiếu mật khẩu tại STT '+s.no);
+  if(!Number.isInteger(s.seat)||s.seat<0||s.seat>55||seats.has(s.seat))throw Error('Ghế trùng/sai tại STT '+s.no);
+  if(!Number.isInteger(s.group)||s.group<1||s.group>4||!['','LT','LP','TT','TP','HSHN'].includes(s.duty))throw Error('Chức vụ/tổ không hợp lệ tại STT '+s.no);
+  names.add(k);users.add(s.username);seats.add(s.seat);
+ }
+ if(obj.students.filter(x=>x.duty==='LT').length!==1)throw Error('Danh sách phải có đúng một lớp trưởng.');
+}
+async function who(){if(!sb)throw Error('Không kết nối được Supabase.');const auth=await sb.auth.getUser();if(auth.error||!auth.data?.user)return false;
+ const r=await sb.from('profiles').select('role').eq('id',auth.data.user.id).maybeSingle();if(r.error)throw r.error;return r.data?.role==='admin';}
+async function gate(){try{if(await who()){notice('auth-status','Đã xác minh Admin. Tài khoản đang hoạt động.','ok');byId('login-panel').hidden=true;byId('import-panel').hidden=false;}
+ else{notice('auth-status','Chưa có phiên Admin trong tab này. Đăng nhập Admin bên dưới.');byId('login-panel').hidden=false;byId('import-panel').hidden=true;}}catch(e){notice('auth-status','Lỗi xác minh: '+e.message,'error');byId('login-panel').hidden=false;}}
+byId('login-panel').addEventListener('submit',async e=>{e.preventDefault();const btn=e.target.querySelector('button');btn.disabled=true;try{await window.NovaSupabase.signIn(byId('username').value,byId('password').value);byId('password').value='';if(!(await who())){await sb.auth.signOut();throw Error('Đây không phải tài khoản Admin.');}await gate();}catch(err){notice('auth-status','Đăng nhập thất bại: '+err.message,'error');}finally{btn.disabled=false;}});
+byId('roster').addEventListener('change',async e=>{roster=null;lastChecked=false;byId('create').disabled=true;byId('seat-only').disabled=true;byId('seat-panel').hidden=true;try{const file=e.target.files?.[0];if(!file)return;
+ if(file.size>200000)throw Error('Tệp lớn bất thường, từ chối xử lý.');const obj=JSON.parse(await file.text());validate(obj);roster=obj;
+ notice('file-status','Đã đọc đủ 45 tên, vị trí ghế và mật khẩu. Chưa tạo tài khoản nào.','ok');byId('seat-panel').hidden=false;draw();}
+ catch(err){notice('file-status','Không đọc được danh sách: '+err.message,'error');}});
+function draw(){if(!roster)return;const counts={};roster.students.forEach(s=>counts[s.duty||'-']=(counts[s.duty||'-']||0)+1);
+ const summary=byId('stats');summary.replaceChildren();[['Học sinh','45'],['LT','1'],['LP','2'],['TT','1'],['TP','3'],['HSHN','2']].forEach(([k,v])=>{const tag=document.createElement('span');tag.className='chip';tag.textContent=k+': '+v;summary.append(tag);});
+ const plan=byId('plan').value,holder=byId('plan-view');holder.replaceChildren();
+ for(let aisle=0;aisle<2;aisle++){
+ const section=document.createElement('div');section.className='panel';section.style.margin='0';section.style.padding='12px';const heading=document.createElement('h2');heading.textContent='Dãy '+(aisle+1);section.append(heading);
+ for(let row=0;row<7;row++){
+  const label=document.createElement('div');label.className='row-head';label.textContent='Bàn '+(row+1);section.append(label);
+  const cells=document.createElement('div');cells.className='deskgrid';for(let seat=aisle*28+row*4;seat<aisle*28+row*4+4;seat++){
+   const s=roster.students.find(x=>seatFor(x,plan)===seat);const cell=document.createElement('div');cell.className='desk'+(!s?' empty':'');
+   if(s){const strong=document.createElement('strong');strong.textContent=s.name;const small=document.createElement('small');small.textContent='Tổ '+s.group+(s.duty?' · '+s.duty:'');cell.append(strong,small);}else cell.textContent='Trống';cells.append(cell);
+  }section.append(cells);
+ }holder.append(section);
+ }
+}
+byId('plan').addEventListener('change',draw);
+async function snapshot(){if(!(await who()))throw Error('Phiên Admin đã hết hạn hoặc không hợp lệ.');
+ const r=await sb.from('profiles').select('id,username,full_name,role,class_name');if(r.error)throw r.error;
+ const profiles=r.data||[],current=profiles.filter(x=>x.role==='student'&&x.class_name==='8/8');
+ const byName=new Map();for(const p of current){const k=nameKey(p.full_name);if(byName.has(k))throw Error('Có hai tài khoản cùng tên '+p.full_name+' trong lớp 8/8. Cần xử lý thủ công.');byName.set(k,p);}
+ const wanted=new Set(roster.students.map(x=>nameKey(x.name)));const extras=current.filter(x=>!wanted.has(nameKey(x.full_name)));
+ if(extras.length)throw Error('Lớp 8/8 đã có '+extras.length+' tài khoản KHÔNG thuộc 45 tên: '+extras.map(x=>`${x.full_name} (${x.username})`).join(', ')+'. Không tự xóa hoặc chuyển lớp.');
+ for(const s of roster.students){const p=byName.get(nameKey(s.name));if(p)continue;const collision=profiles.find(x=>x.username===s.username);
+  if(collision)throw Error('Tên đăng nhập '+s.username+' đã được tài khoản khác sử dụng: '+collision.full_name+'.');}
+ const state=await sb.from('classroom_state').select('revision,seats,assignments').eq('class_name','8/8').maybeSingle();if(state.error)throw state.error;
+ return {current,byName,missing:roster.students.filter(x=>!byName.has(nameKey(x.name))),state:state.data};}
+function status(s){log(`Lớp 8/8: đã có ${s.current.length} học sinh trùng tên danh sách; cần tạo ${s.missing.length}. Sơ đồ hiện tại: ${Object.keys(s.state?.seats||{}).length} ghế đã xếp.`);}
+byId('check').addEventListener('click',async()=>{if(busy||!roster)return;busy=true;byId('check').disabled=true;try{const s=await snapshot();status(s);lastChecked=true;byId('create').disabled=false;byId('seat-only').disabled=s.missing.length!==0;
+ notice('file-status',`Đã kiểm tra: ${s.current.length}/45 tài khoản hiện có, cần tạo thêm ${s.missing.length}. Không có tài khoản lạ trong lớp.`, 'ok');}
+ catch(e){lastChecked=false;byId('create').disabled=true;byId('seat-only').disabled=true;notice('file-status','Chưa thể nhập: '+e.message,'error');log('LỖI: '+e.message);}finally{busy=false;byId('check').disabled=false;}});
+function roleEntry(s){const m={LT:'Lớp trưởng',TT:'Tổ trưởng',TP:'Tổ phó'};return {group:s.group,roles:m[s.duty]?[m[s.duty]]:[],...(s.duty==='LP'?{roleLabel:'Lớp phó'}:{})};}
+async function savePlan(){const s=await snapshot();if(s.missing.length)throw Error('Chưa đủ 45 tài khoản; còn thiếu '+s.missing.length+'.');
+ const seats={},assignments={};for(const x of roster.students){const p=s.byName.get(nameKey(x.name));seats[p.id]=seatFor(x,byId('plan').value);assignments[p.id]=roleEntry(x);}
+ if(new Set(Object.values(seats)).size!==45)throw Error('Sơ đồ ghế bị trùng.');
+ const old=s.state||null;const existingCount=Object.keys(old?.seats||{}).length;
+ if(existingCount && !confirm(`Sơ đồ hiện tại có ${existingCount} chỗ ngồi. Thay bằng phương án mới? (Không xóa tài khoản hoặc bài tập)`))throw Error('Đã hủy thay sơ đồ, tài khoản vẫn được giữ nguyên.');
+ const record={class_name:'8/8',seats,assignments};let r;
+ if(old){r=await sb.from('classroom_state').update(record).eq('class_name','8/8').eq('revision',old.revision).select('revision').maybeSingle();}
+ else{r=await sb.from('classroom_state').insert(record).select('revision').maybeSingle();}
+ if(r.error)throw r.error;if(!r.data)throw Error('Sơ đồ đã bị thay đổi đồng thời hoặc chưa được lưu. Hãy kiểm tra lại.');
+ log('ĐÃ LƯU sơ đồ '+byId('plan').selectedOptions[0].text+' — 45 học sinh, 11 ghế trống, chức vụ LT/LP/TT/TP.');
+ return true;
+}
+async function perform(onlySeats){if(busy||!roster||!lastChecked)return;busy=true;['create','seat-only','check','roster','plan'].forEach(id=>byId(id).disabled=true);
+ try{const initial=await snapshot();status(initial);
+ if(onlySeats && initial.missing.length)throw Error('Chỉ thay sơ đồ khi đã đủ 45 tài khoản.');
+ if(!onlySeats){const msg=`Sẽ tạo ${initial.missing.length} tài khoản học sinh mới, giữ ${initial.current.length} tài khoản có sẵn. Mật khẩu của tài khoản mới nằm trong tệp JSON riêng tư. Tiếp tục?`;
+ if(!confirm(msg)){log('Đã hủy theo yêu cầu.');return;}
+ for(let i=0;i<initial.missing.length;i++){
+  const x=initial.missing[i];try{await window.NovaSupabase.manageUser({action:'create',name:x.name,username:x.username,password:x.password,role:'student',className:'8/8'});
+   log(`Đã tạo ${i+1}/${initial.missing.length}: STT ${x.no} · ${x.name} (${x.username})`);
+  }catch(e){throw Error(`Dừng ở STT ${x.no} (${x.name}): ${e.message}. Các tài khoản tạo thành công trước đó được giữ nguyên; tải lại trang và nhập cùng tệp để tiếp tục.`);}
+ }
+ }
+ await savePlan();notice('file-status','HOÀN TẤT! Lớp 8/8 có 45 tài khoản đúng danh sách và đã lưu sơ đồ.','ok');log('THÀNH CÔNG. Có thể vào SynClass → Sơ đồ lớp → chọn 8/8 → Tải lại.');
+ }catch(err){notice('file-status','Thao tác chưa hoàn tất: '+err.message,'error');log('DỪNG: '+err.message);}
+ finally{busy=false;lastChecked=false;['roster','plan','check'].forEach(id=>byId(id).disabled=false);byId('create').disabled=true;byId('seat-only').disabled=true;}
+}
+byId('create').addEventListener('click',()=>void perform(false));byId('seat-only').addEventListener('click',()=>void perform(true));
+void gate();
+})();
+</script>
+</body>
+</html>
