@@ -11,14 +11,7 @@
     }).format(new Date(d))
     : '—';
 
-  const bank = [
-    ['12 × 8 bằng bao nhiêu?', ['86', '96', '106', '88'], 1],
-    ['Thủ đô của Việt Nam là?', ['Huế', 'Đà Nẵng', 'Hà Nội', 'Hải Phòng'], 2],
-    ['Một tam giác có bao nhiêu cạnh?', ['2', '3', '4', '5'], 1],
-    ['Nước đóng băng ở nhiệt độ nào?', ['0°C', '10°C', '50°C', '100°C'], 0],
-    ['Từ nào viết đúng chính tả?', ['xinh sắn', 'xinh xắn', 'sinh xắn', 'xinh xăng'], 1],
-    ['15% của 200 bằng?', ['15', '20', '30', '40'], 2]
-  ];
+  let bank = [];
 
   let page = 'tools';
   let me;
@@ -455,6 +448,13 @@
       return;
     }
 
+    if (page === 'tools') {
+      const qbank = await sb().from('lucky_quiz_questions')
+        .select('question_text,options,correct_index')
+        .eq('class_name',classFilter).eq('enabled',true);
+      if (qbank.error) throw new Error('Không tải được ngân hàng Lucky Quiz: ' + qbank.error.message);
+      bank = (qbank.data || []).map(q => [q.question_text,q.options,q.correct_index]);
+    }
     const [a, b] = await Promise.all([
       sb()
         .from('lucky_quiz_sessions')
@@ -511,6 +511,7 @@
   }
 
   function questions() {
+    if (bank.length < 3) throw new Error('Lớp này cần ít nhất 3 câu hỏi đang bật để quay Lucky Quiz.');
     const a = [...bank].sort(() => Math.random() - 0.5).slice(0, 3);
 
     return {

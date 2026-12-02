@@ -253,3 +253,16 @@
 .nl-tool-card details { cursor:pointer; max-width:420px; }
 .nl-tool-card details > div { overflow-wrap:anywhere; font-weight:400; }
 #nl-student-groups .nl-tool-card p { overflow-wrap:anywhere; }
+
+
+/* SynClass LuckyQuiz Question Bank V1 */
+.nl-q-list {display:grid;gap:9px;margin:14px 0 20px;max-height:350px;overflow:auto}
+.nl-q-item {display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid #dfebfa;border-radius:12px;background:#f9fbff}
+.nl-q-text {display:grid;gap:5px;overflow-wrap:anywhere;min-width:0}
+.nl-q-text small {font-size:12px;color:#54728c}
+.nl-q-actions {display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.nl-q-item .nl-btn {padding:8px 11px;font-size:12px}
+.nl-q-form {background:#f5f8fd;border:1px solid #e4ebf7;border-radius:13px;padding:16px}
+.nl-q-form .nl-tool-field input[type=checkbox] {width:auto;vertical-align:middle;margin-right:8px}
+.nl-q-form .nl-tool-field select {width:100%}
+@media(max-width:650px){.nl-q-item{display:grid}}
