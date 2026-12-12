@@ -22,6 +22,7 @@
   let cls = '';
   let sessions = [];
   let groups = [];
+  let submissions = [];
   let studentGroupMembers = [];
   let rosterNames = new Map();
   let posts = [];
@@ -55,7 +56,7 @@
         <div class="nl-tools-grid">
           <section class="nl-tool-card">
             <span class="nl-pill">TOOLS · GIÁO VIÊN / ADMIN</span>
-            <h2>Chia nhóm ngẫu nhiên</h2>
+            <h2>Chia nhóm</h2>
             <p>Chọn lớp, nhập tên hoạt động và số nhóm. Hệ thống chỉ chia học sinh của đúng lớp đã chọn.</p>
 
             <div class="nl-two">
@@ -66,7 +67,7 @@
 
               <label class="nl-tool-field">
                 Số nhóm
-                <input id="nl-group-count" type="number" min="2" max="12" value="4">
+                <input id="nl-group-count" type="number" min="1" max="12" value="4">
               </label>
             </div>
 
@@ -87,7 +88,7 @@
               </label>
             </div>
 
-            <button class="nl-btn" data-tools="make-groups">Chia nhóm ngay</button>
+            <label class="nl-tool-field">Chế độ<select id="gw-mode"><option value="random">Ngẫu nhiên</option><option value="manual">Thủ công</option></select></label><button class="nl-btn" data-tools="make-groups">Xem trước và chia nhóm</button>
           </section>
 
           <section class="nl-tool-card">
@@ -201,9 +202,33 @@
         <h3 style="margin-top:9px">${esc(g.title)}</h3>
         <p>Hạn: ${esc(fmt(g.ends_at))} · ${g.status === 'completed' ? 'Đã chấm' : (Date.now() > new Date(g.ends_at).getTime() ? 'Đã hết hạn' : 'Đang thực hiện')}</p>
         <p><b>Thành viên nhóm:</b> ${participantIds.map(id => esc(rosterNames.get(id) || (id === me.id ? me.name : 'Học sinh'))).join(', ')}</p>
+        ${submissionHtml(g,groupIndex+1,participantIds[0]===me.id)}
         <p><b>Điểm của em:</b> ${ownScore?.score === null || ownScore?.score === undefined ? 'Chưa chấm' : esc(ownScore.score) + '/10'}</p>
       </article>`;
     }).join('');
+  }
+
+
+  async function loadSubmissions(){
+    submissions=[]; if(!groups.length)return;
+    const r=await sb().from('group_work_submissions').select('*').in('activity_id',groups.map(g=>g.id)).order('created_at',{ascending:false});
+    if(r.error)throw r.error; submissions=r.data||[];
+  }
+  function submissionHtml(g,n,leader){
+    const history=submissions.filter(x=>x.activity_id===g.id&&x.group_number===n);
+    const show=x=>`<div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.content)}</div>${(x.files||[]).filter(f=>typeof f.path==='string'&&f.path.startsWith(g.id+'/'+n+'/')).map(f=>`<button type="button" class="nl-btn soft" data-tools="gw-download" data-path="${esc(f.path)}">${esc(f.name)}</button>`).join('')}<small>${esc(fmt(x.created_at))}</small>`;
+    return `<div style="margin:12px 0"><b>Nhóm ${n} · ${history.length?'Đã nộp':'Chưa nộp'}</b>${history.length?show(history[0]):''}${history.length>1?`<details><summary>Lịch sử (${history.length})</summary>${history.slice(1).map(show).join('<hr>')}</details>`:''}${leader&&g.status!=='completed'&&Date.now()<=new Date(g.ends_at).getTime()?`<form class="gw-submit" data-id="${esc(g.id)}" data-group="${n}"><label class="nl-tool-field">Nội dung<textarea name="content" maxlength="30000">${esc(history[0]?.content||'')}</textarea></label><label class="nl-tool-field">Tệp đính kèm (tối đa 5 tệp, 10 MB/tệp)<input type="file" name="files" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.zip,.txt"></label><button class="nl-btn">Nộp bài nhóm</button></form>`:''}</div>`;
+  }
+  async function submitGroup(form){
+    const g=groups.find(x=>x.id===form.dataset.id), n=Number(form.dataset.group);
+    if(!g||g.groups[n-1][0]!==me.id)throw new Error('Chỉ nhóm trưởng được nộp');
+    const content=form.elements.content.value.trim(), files=[...form.elements.files.files];
+    if(!content&&!files.length)throw new Error('Nhập nội dung hoặc chọn tệp');
+    if(files.length>5||files.some(f=>f.size>10485760||!/\.(pdf|docx?|xlsx?|pptx?|png|jpe?g|zip|txt)$/i.test(f.name)))throw new Error('Tệp không hợp lệ hoặc vượt giới hạn');
+    const uploaded=[];
+    for(const f of files){const path=g.id+'/'+n+'/'+crypto.randomUUID()+'.'+f.name.split('.').pop().toLowerCase();const r=await sb().storage.from('group-work').upload(path,f);if(r.error)throw r.error;uploaded.push({path,name:f.name});}
+    const r=await sb().from('group_work_submissions').insert({activity_id:g.id,group_number:n,content,files:uploaded});if(r.error)throw r.error;
+    await loadSubmissions();paint();notify('Đã nộp bài nhóm','success');
   }
 
   function quizHtml() {
@@ -261,7 +286,7 @@
           ${groups.map(g => `
             <tr>
               <td>
-                <b>${esc(g.title)}</b><br>
+                <b>${esc(g.title)}</b><br>${(g.groups||[]).map((_,i)=>submissionHtml(g,i+1,false)).join('')}
                 <small>${esc(g.class_name)}</small>
               </td>
                   <td><details><summary>${Number(g.group_count)} nhóm · Xem thành viên</summary>
@@ -432,6 +457,7 @@
       ]);
       if(a.error || b.error || c.error) throw new Error('Không đọc được bài nhóm: ' + (a.error || b.error || c.error).message);
       groups = a.data || [];
+      await loadSubmissions();
       studentGroupMembers = b.data || [];
       rosterNames = new Map((c.data || []).map(x=>[x.student_id,x.full_name]));
       return;
@@ -473,6 +499,7 @@
     if (b.error) throw new Error('Không tải được bài nhóm: ' + b.error.message);
     sessions = a.data || [];
     groups = b.data || [];
+    if(page==='tools') await loadSubmissions();
   }
 
   async function mount(requested, profile, classList, allUsers, toast) {
@@ -574,14 +601,23 @@
 
     if (!title) throw new Error('Hãy nhập tên bài nhóm.');
 
-    const ids = students().map(x => x.id).sort(() => Math.random() - 0.5);
+    const ids = students().map(x => x.id);
+    if (!Number.isInteger(count) || count < 1 || count > 12) throw new Error("Số nhóm từ 1 đến 12");
+    for(let i=ids.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [ids[i],ids[j]]=[ids[j],ids[i]];}
 
     if (ids.length < count) {
       throw new Error('Số nhóm không thể lớn hơn số học sinh.');
     }
 
     const members = Array.from({ length: count }, () => []);
-    ids.forEach((id, i) => members[i % count].push(id));
+    for (let i=0;i<ids.length;i++) {
+      let n=i%count;
+      if(document.querySelector('#gw-mode').value==='manual') {const v=prompt('Nhóm (1–'+count+') của '+nameOf(ids[i]),String(n+1)); if(v===null)return; n=Number(v)-1; if(!Number.isInteger(n)||n<0||n>=count)throw new Error('Nhóm không hợp lệ');}
+      members[n].push(ids[i]);
+    }
+    if(members.some(m=>!m.length))throw new Error('Không được để nhóm trống');
+    for(const m of members){const v=prompt('Chọn nhóm trưởng bằng số thứ tự:\n'+m.map((id,i)=>(i+1)+'. '+nameOf(id)).join('\n'),'1');if(v===null)return;const i=Number(v)-1;if(!Number.isInteger(i)||i<0||i>=m.length)throw new Error('Nhóm trưởng không hợp lệ');m.unshift(m.splice(i,1)[0]);}
+    if(!confirm(members.map((m,i)=>'Nhóm '+(i+1)+': '+m.map(nameOf).join(', ')).join('\n')+'\nXác nhận giao bài?'))return;
 
     const r = await sb().rpc('nl_create_group_activity', {
       p_class_name: cls,
@@ -623,9 +659,13 @@
 
     const scores = [];
 
+    const common=confirm('OK: chấm chung theo nhóm. Cancel: chấm riêng từng học sinh.');
+    const commonScores=new Map();
     for (const studentId of ids) {
+      const groupNo=g.groups.findIndex(m=>m.includes(studentId));
+      if(common&&commonScores.has(groupNo)){scores.push({student_id:studentId,score:commonScores.get(groupNo)});continue;}
       const raw = prompt(
-        `Nhập điểm (0–10) cho ${nameOf(studentId)}.\nBấm Cancel để hủy chấm.`
+        `Nhập điểm (0–10) cho ${common?"Nhóm "+(groupNo+1):nameOf(studentId)}.\nBấm Cancel để hủy chấm.`
       );
 
       if (raw === null) return;
@@ -636,6 +676,7 @@
         throw new Error('Điểm phải từ 0 đến 10.');
       }
 
+      if(common)commonScores.set(groupNo,score);
       scores.push({
         student_id: studentId,
         score
@@ -748,6 +789,7 @@
 
       const action = b.dataset.tools;
 
+      if (action === 'gw-download') {const r=await sb().storage.from('group-work').download(b.dataset.path);if(r.error)throw r.error;const u=URL.createObjectURL(r.data);const a=document.createElement('a');a.href=u;a.download=b.textContent.trim();a.click();setTimeout(()=>URL.revokeObjectURL(u),10000);}
       if (action === 'spin') await spin();
       if (action === 'make-groups') await makeGroups();
       if (action === 'no-response') await noResponse(b.dataset.id);
@@ -760,6 +802,7 @@
   });
 
   document.addEventListener('submit', async e => {
+    if(e.target.matches('.gw-submit')){e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;try{await submitGroup(e.target);}catch(err){notify(err.message,'error');}finally{b.disabled=false;}return;}
     if (e.target.id === 'nl-forum-form') {
       e.preventDefault();
 
