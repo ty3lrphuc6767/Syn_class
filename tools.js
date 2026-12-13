@@ -92,15 +92,12 @@
             <label class="nl-tool-field">Chế độ<select id="gw-mode"><option value="random">Ngẫu nhiên</option><option value="manual">Thủ công</option></select></label><div id="gw-manual" hidden></div><button class="nl-btn" data-tools="make-groups">Xem trước và chia nhóm</button><hr><h3>Giao bài cho nhóm đã lưu</h3><div id="gw-assign"></div>
           </section>
 
-          <section class="nl-tool-card">
+          <section class="nl-tool-card nl-full" style="grid-column:1/-1">
             <span class="nl-pill">TOOLS · QUIZ</span>
             <h2>Vòng quay may mắn</h2>
             <p>Chọn học sinh của một lớp rồi quay. Người được chọn nhận quiz 3 câu; sai hoặc không làm sẽ bị trừ điểm rèn luyện.</p>
 
-            <div class="nl-wheel-zone">
-              <i class="nl-pointer"></i>
-              <div id="nl-wheel" class="nl-wheel"></div>
-            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px;align-items:center"><div style="position:relative;width:100%;max-width:650px;margin:auto;aspect-ratio:1"><div id="nl-wheel" style="width:100%;height:100%;border-radius:50%;overflow:hidden;box-shadow:0 5px 18px #0003"></div><div style="position:absolute;right:-8px;top:50%;transform:translateY(-50%);width:0;height:0;border-top:13px solid transparent;border-bottom:13px solid transparent;border-right:24px solid #263348;pointer-events:none"></div><button type="button" data-tools="spin" aria-label="Quay" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:16%;aspect-ratio:1;border:0;border-radius:50%;background:white;color:#172554;font-weight:bold;cursor:pointer">QUAY</button></div><div>
 
             <label class="nl-tool-field">
               Lớp
@@ -122,7 +119,7 @@
             <div class="nl-member-list" id="nl-wheel-members"></div>
 
             <button class="nl-btn" data-tools="spin">Quay chọn học sinh</button>
-            <div id="nl-wheel-result"></div>
+            <div id="nl-wheel-result"></div></div></div>
           </section>
         </div>
 
@@ -440,23 +437,13 @@
  async function loadTeams(){const r=await sb().from('gw3_teams').select('*').eq('class_name',cls);if(r.error)throw r.error;savedTeams=r.data||[];}
  async function assignTeams(form){const f=form.elements, targets=savedTeams.filter(t=>f.team.value==='all'||t.id===f.team.value), files=[...f.files.files], content=f.content.value.trim();if(!targets.length||(!content&&!files.length)||files.length>5||files.some(x=>x.size>10485760))throw new Error('Kiểm tra nhóm, đề bài và giới hạn 5 file / 10 MB');const deadline=new Date(f.deadline.value);if(!(deadline>Date.now()))throw new Error('Hạn nộp phải ở tương lai');for(const t of targets){const r=await sb().rpc('gw3_assign',{team_id:t.id,assignment_title:f.title.value,assignment_content:content,deadline:deadline.toISOString()});if(r.error)throw r.error;const uploaded=[];for(const file of files){const path=r.data+'/1/teacher-'+crypto.randomUUID();const u=await sb().storage.from('group-work').upload(path,file);if(u.error)throw u.error;uploaded.push({path,name:file.name});}if(uploaded.length){const u=await sb().rpc('gw3_attach',{activity:r.data,attachments:uploaded});if(u.error)throw u.error;}}await load();paint();notify('Đã giao bài','success');}
  function paintWheel() {
-    const el = document.querySelector('#nl-wheel');
-    if (!el) return;
-
-    const n = Math.max(selected.length, 1);
-    const colors = ['#2579e8', '#6d5ce8', '#1ba784', '#f19c36', '#d85b94', '#2aa7bd'];
-
-    el.style.background = `conic-gradient(
-      ${Array.from({ length: n }, (_, i) =>
-        `${colors[i % colors.length]} ${(i * 100 / n).toFixed(2)}% ${((i + 1) * 100 / n).toFixed(2)}%`
-      ).join(',')}
-    )`;
-
-    el.style.position='relative';el.style.transition='transform 4s cubic-bezier(.12,.65,.12,1)';
- el.innerHTML=selected.map((id,i)=>`<div style="position:absolute;left:50%;top:50%;width:46%;transform-origin:0 50%;transform:rotate(${(i+.5)*360/n-90}deg);text-align:right;padding-right:6px;color:white;font-weight:600;font-size:${n>25?9:12}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(nameOf(id))}</div>`).join('');
- el.style.transform = `rotate(${angle}deg)`;
-  }
-
+ const el=document.querySelector('#nl-wheel');if(!el)return;
+ const n=selected.length, colors=['#3369e8','#d90435','#f5c518','#149b58'];
+ if(!n){el.innerHTML='<div style="display:grid;place-items:center;height:100%;background:#e2e8f0">Chọn học sinh</div>';return;}
+ const step=360/n, point=a=>[500+498*Math.cos(a*Math.PI/180),500+498*Math.sin(a*Math.PI/180)];
+ el.innerHTML=`<svg viewBox="0 0 1000 1000" style="display:block;width:100%;height:100%" xmlns="http://www.w3.org/2000/svg">${selected.map((id,i)=>{const a=i*step,b=(i+1)*step,m=(a+b)/2, p=point(a),q=point(b), color=colors[i%4], left=m>90&&m<270;const name=nameOf(id);return `${n===1?`<circle cx="500" cy="500" r="498" fill="${color}"/>`:`<path d="M500 500 L${p.join(' ')} A498 498 0 ${step>180?1:0} 1 ${q.join(' ')} Z" fill="${color}"/>`}<text transform="translate(500 500) rotate(${m}) translate(${left?480:480} 0) rotate(${left?180:0})" text-anchor="${left?'start':'end'}" dominant-baseline="middle" fill="${i%4===2?'#171717':'white'}" font-size="${Math.min(52,Math.max(14,2200/n),680/Math.max(name.length,1))}" font-family="Arial,sans-serif">${esc(name)}</text>`;}).join('')}</svg>`;
+ el.style.transform=`rotate(${angle}deg)`;
+ }
   async function load() {
     if (!sb()) return;
 
@@ -534,6 +521,7 @@
 
     try {
       await load();
+      if(page==='tools')selected=students().map(x=>x.id);
       paint();
     } catch (error) {
       notify('Không tải được dữ liệu Tools/Diễn đàn: ' + (error.message || String(error)), 'error');
@@ -563,50 +551,25 @@
   }
 
   async function spin() {
-    if (selected.length < 1) {
-      throw new Error('Hãy chọn ít nhất một học sinh để quay.');
-    }
-
-    const minutes = validateMinutes(document.querySelector('#nl-quiz-minutes').value);
-    const penalty = Number(document.querySelector('#nl-quiz-penalty').value);
-
-    const student = selected[Math.floor(Math.random() * selected.length)];
-    const quiz = questions();
-
-    const r = await sb().rpc('nl_create_lucky_quiz', {
-      p_class_name: cls,
-      p_student_id: student,
-      p_questions: quiz.q,
-      p_answer_key: quiz.key,
-      p_penalty_points: penalty,
-      p_time_limit_minutes: minutes
-    });
-
-    if (r.error) throw r.error;
-
-    // Tâm phần trúng phải nằm đúng mũi tên ở vị trí 12 giờ.
-    const index = selected.indexOf(student);
-    const segment = 360 / Math.max(selected.length, 1);
-    const desired = (360 - (index + 0.5) * segment) % 360;
-    const normalized = ((angle % 360) + 360) % 360;
-    angle += 1440 + ((desired - normalized + 360) % 360);
-    paintWheel();
-
-    setTimeout(() => {
-      const out = document.querySelector('#nl-wheel-result');
-
-      if (out) {
-        out.innerHTML = `
-          <div class="nl-result">
-            ✦ ${esc(nameOf(student))} được chọn! Quiz 3 câu đã gửi, thời gian ${minutes} phút.
-          </div>
-        `;
-      }
-    }, 4050);
-
-    await load();
-    setTimeout(paint, 4050);
-  }
+ if(!selected.length)throw new Error('Hãy chọn học sinh.');
+ const student=selected[Math.floor(Math.random()*selected.length)], classAtSpin=cls;
+ const minutes=validateMinutes(document.querySelector('#nl-quiz-minutes').value),penalty=Number(document.querySelector('#nl-quiz-penalty').value);
+ const el=document.querySelector('#nl-wheel'), controls=[...document.querySelectorAll('#nl-wheel-class,#nl-group-class,#nl-wheel-members input,[data-tools="spin"]')];
+ controls.forEach(x=>x.disabled=true);
+ try {
+ const desired=(360-(selected.indexOf(student)+.5)*360/selected.length)%360;
+ const next=angle+1800+(desired-((angle%360+360)%360)+360)%360;
+ const animation=el.animate([{transform:`rotate(${angle}deg)`},{transform:`rotate(${next}deg)`}],{duration:6500,easing:'cubic-bezier(.12,.65,.12,1)',fill:'forwards'});
+ await animation.finished;angle=next;el.style.transform=`rotate(${angle}deg)`;animation.cancel();
+ if(!el.isConnected||cls!==classAtSpin)return;
+ const dialog=document.createElement('dialog');dialog.style.cssText='border:0;border-radius:12px;padding:0;width:min(90vw,480px);box-shadow:0 15px 70px #0006';
+ dialog.innerHTML=`<div style="background:#f5c518;padding:16px;font-weight:bold">🎉 Học sinh được chọn!</div><div style="padding:30px;text-align:center;font-size:28px">${esc(nameOf(student))}</div><div style="padding:16px;display:flex;gap:8px;flex-wrap:wrap;justify-content:end"><button data-choice="close">Đóng</button><button data-choice="remove">Loại khỏi vòng quay</button><button class="nl-btn" data-choice="quiz">Giao Lucky Quiz</button></div>`;
+ document.body.append(dialog);dialog.showModal();
+ const choice=await new Promise(resolve=>{dialog.addEventListener('click',e=>{const c=e.target.closest('[data-choice]');if(c)resolve(c.dataset.choice);});dialog.addEventListener('cancel',e=>{e.preventDefault();resolve('close');});});dialog.close();dialog.remove();
+ if(choice==='remove'){selected=selected.filter(id=>id!==student);angle=0;paintWheel();document.querySelector('#nl-wheel-members').innerHTML=membersHtml();}
+ if(choice==='quiz'){const quiz=questions();const r=await sb().rpc('nl_create_lucky_quiz',{p_class_name:classAtSpin,p_student_id:student,p_questions:quiz.q,p_answer_key:quiz.key,p_penalty_points:penalty,p_time_limit_minutes:minutes});if(r.error)throw r.error;notify('Đã gửi Lucky Quiz','success');await load();paint();}
+ }finally{controls.forEach(x=>x.disabled=false);}
+ }
 
   async function makeGroups() {
     const count = Number(document.querySelector('#nl-group-count').value);
@@ -810,7 +773,7 @@
       if(action==='gw-add'){const members=[...document.querySelectorAll('.gw-pick:checked')].map(x=>x.value),name=document.querySelector('#gw-name').value.trim(),leader=document.querySelector('#gw-leader').value;if(members.length<2||members.length>4||!name)throw new Error('Chọn 2–4 học sinh và đặt tên nhóm');members.unshift(members.splice(members.indexOf(leader),1)[0]);draftTeams.push({name,members});paintManual();}
       if(action==='gw-remove'){draftTeams.splice(Number(b.dataset.id),1);paintManual();}
       if(action==='gw-save'){if(!draftTeams.length)throw new Error('Chưa tạo nhóm');const r=await sb().rpc('gw3_save',{class_arg:cls,teams:draftTeams});if(r.error)throw r.error;draftTeams=[];await loadTeams();paintManual();notify('Đã lưu nhóm','success');}
-      if (action === 'spin') {if(spinning)return;spinning=true;try{await spin();await new Promise(r=>setTimeout(r,4100));}finally{spinning=false;}}
+      if (action === 'spin') {if(spinning)return;spinning=true;try{await spin();}finally{spinning=false;}}
       if (action === 'make-groups') await makeGroups();
       if (action === 'no-response') await noResponse(b.dataset.id);
       if (action === 'score-group') await scoreGroupMembers(b.dataset.id);
