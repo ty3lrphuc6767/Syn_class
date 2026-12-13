@@ -69,7 +69,7 @@
 
               <label class="nl-tool-field">
                 Số nhóm
-                <input id="nl-group-count" type="number" min="1" max="12" value="4">
+                <input id="nl-group-count" type="number" min="1" max="1" value="1">
               </label>
             </div>
 
@@ -98,7 +98,7 @@
             <h2>Vòng quay may mắn</h2>
             <p>Chọn học sinh của một lớp rồi quay. Người được chọn nhận quiz 3 câu; sai hoặc không làm sẽ bị trừ điểm rèn luyện.</p>
 
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px;align-items:center"><div style="position:relative;width:100%;max-width:650px;margin:auto;aspect-ratio:1"><div id="nl-wheel" style="width:100%;height:100%;border-radius:50%;overflow:hidden;box-shadow:0 5px 18px #0003"></div><div style="position:absolute;right:-8px;top:50%;transform:translateY(-50%);width:0;height:0;border-top:13px solid transparent;border-bottom:13px solid transparent;border-right:24px solid #263348;pointer-events:none"></div><button type="button" data-tools="spin" aria-label="Quay" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:16%;aspect-ratio:1;border:0;border-radius:50%;background:white;color:#172554;font-weight:bold;cursor:pointer">QUAY</button></div><div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px;align-items:center"><div style="position:relative;width:100%;max-width:650px;margin:auto;aspect-ratio:1"><div id="nl-wheel" style="width:100%;height:100%;border-radius:50%;overflow:hidden;box-shadow:0 5px 18px #0003"></div><div style="position:absolute;right:-8px;top:50%;transform:translateY(-50%);width:0;height:0;border-top:13px solid transparent;border-bottom:13px solid transparent;border-right:24px solid #263348;pointer-events:none"></div><button type="button" data-tools="spin" aria-label="Quay" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;width:20%;aspect-ratio:1;border:0;border-radius:50%;background:white;color:#172554;font-weight:bold;cursor:pointer">QUAY</button></div><div>
 
             <label class="nl-tool-field">
               Lớp
@@ -119,13 +119,13 @@
 
             <div class="nl-member-list" id="nl-wheel-members"></div>
 
-            <button class="nl-btn" data-tools="spin">Quay chọn học sinh</button>
+            
             <div id="nl-wheel-result"></div></div></div>
           </section>
         </div>
 
         <section class="nl-tool-card nl-full">
-          <h3>Bài nhóm và quiz đang mở</h3>
+          <h3>Quản lý và chấm bài nhóm / Quiz</h3>
           <div id="nl-tools-history">
             <div class="nl-empty">Đang tải dữ liệu…</div>
           </div>
@@ -202,7 +202,7 @@
         <p>Hạn: ${esc(fmt(g.ends_at))} · ${g.status === 'completed' ? 'Đã chấm' : (Date.now() > new Date(g.ends_at).getTime() ? 'Đã hết hạn' : 'Đang thực hiện')}</p>
         <p><b>Thành viên nhóm:</b> ${participantIds.map(id => esc(rosterNames.get(id) || (id === me.id ? me.name : 'Học sinh'))).join(', ')}</p>
         ${submissionHtml(g,groupIndex+1,participantIds[0]===me.id)}
-        <p><b>Điểm của em:</b> ${ownScore?.score === null || ownScore?.score === undefined ? 'Chưa chấm' : esc(ownScore.score) + '/10'}</p>
+        <p><b>Điểm của em:</b> ${ownScore?.score === null || ownScore?.score === undefined ? 'Chưa chấm' : esc(ownScore.score) + '/10'}</p><p><b>Nhận xét:</b> ${esc(ownScore?.feedback||'')}</p>
       </article>`;
     }).join('');
   }
@@ -268,44 +268,13 @@
     `;
   }
 
-  function groupResultHtml() {
-    if (!groups.length) return '';
-
-    return `
-      <table class="nl-tool-table">
-        <thead>
-          <tr>
-            <th>Hoạt động</th>
-            <th>Nhóm</th>
-            <th>Hạn</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          ${groups.map(g => `
-            <tr>
-              <td>
-                <b>${esc(g.title)}</b><br>${(g.groups||[]).map((_,i)=>submissionHtml(g,i+1,false)).join('')}
-                <small>${esc(g.class_name)}</small>
-              </td>
-                  <td><details><summary>${Number(g.group_count)} nhóm · Xem thành viên</summary>
-                    <div style="margin-top:8px;line-height:1.8">
-                      ${(Array.isArray(g.groups) ? g.groups : []).map((part, i) =>
-                        `<div><b>Nhóm ${i + 1}:</b> ${(Array.isArray(part) ? part : []).map(id => esc(nameOf(id))).join(', ')}</div>`
-                      ).join('')}
-                    </div>
-                  </details></td>
-              <td>${fmt(g.ends_at)}</td>
-              <td>
-                <button class="nl-btn soft" data-tools="score-group" data-id="${g.id}">
-                  Chấm
-                </button>
-              </td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
-    `;
+  function groupResultHtml(){
+    return groups.length ? groups.map(g=>`<article class="nl-tool-card" style="margin:12px 0"><h3>${esc(g.title)} · ${esc(g.gw3_name||g.class_name)}</h3><p>Hạn nộp: ${esc(fmt(g.ends_at))}</p>${(g.groups||[]).map((part,i)=>{const n=i+1, submitted=submissions.some(x=>x.activity_id===g.id&&x.group_number===n);return `<section style="padding:12px;border:1px solid #bbb;border-radius:10px;margin:10px 0"><p>${part.map(id=>esc(nameOf(id))).join(', ')}</p>${submissionHtml(g,n,false)}${submitted?`<form class="gw5-grade" data-id="${esc(g.id)}" data-group="${n}"><label>Điểm chung (0–10)<input name="common" type="number" min="0" max="10" step="0.1"></label><details><summary>Điểm riêng (ưu tiên nếu nhập)</summary>${part.map(id=>`<label class="nl-tool-field">${esc(nameOf(id))}<input name="${esc(id)}" type="number" min="0" max="10" step="0.1"></label>`).join('')}</details><label class="nl-tool-field">Nhận xét<textarea name="feedback" maxlength="3000"></textarea></label><button class="nl-btn">Lưu điểm nhóm</button></form>`:''}</section>`}).join('')}</article>`).join(''):'<p>Chưa có bài nhóm.</p>';
+  }
+  async function gradeV5(form){
+    const g=groups.find(x=>x.id===form.dataset.id), n=Number(form.dataset.group), f=form.elements;
+    const scores=g.groups[n-1].map(id=>{const raw=f.namedItem(id).value||f.common.value;if(raw==='')throw new Error('Nhập đủ điểm');return {student_id:id,score:Number(raw)};});
+    const r=await sb().rpc('gw5_grade',{activity:g.id,group_no:n,scores,comment_text:f.feedback.value});if(r.error)throw r.error;notify('Đã lưu điểm và nhận xét','success');await load();paint();
   }
 
   function historyHtml() {
@@ -355,6 +324,7 @@
       groupClass.innerHTML = options();
       wheelClass.innerHTML = options();
       groupClass.value = cls;
+      const gc=document.querySelector("#nl-group-count"); gc.max=Math.max(1,Math.floor(students().length/2)); gc.value=Math.min(Number(gc.max),Math.max(1,Number(gc.value)||1));
       wheelClass.value = cls;
 
       document.querySelector('#nl-wheel-members').innerHTML = membersHtml();
@@ -432,7 +402,7 @@
  root.hidden=document.querySelector('#gw-mode').value!=='manual';
  document.querySelector('[data-tools="make-groups"]').hidden=!root.hidden;
  const used=new Set(draftTeams.flatMap(t=>t.members));
- root.innerHTML=`<div class="gw-layout"><div><p>${students().length} học sinh · ${used.size} đã xếp nhóm</p><div class="gw-roster">${students().map(u=>`<label class="nl-member"><input type="checkbox" class="gw-pick" value="${esc(u.id)}" ${used.has(u.id)?'disabled':''}>${esc(u.name)}</label>`).join('')}</div></div><div class="gw-side"><label class="nl-tool-field">Tên nhóm<input id="gw-name" maxlength="100"></label><label class="nl-tool-field">Nhóm trưởng<select id="gw-leader"></select></label><button class="nl-btn" data-tools="gw-add">Tạo nhóm (2–4 HS)</button>${draftTeams.map((t,i)=>`<p><b>${esc(t.name)}</b>: ${t.members.map(id=>esc(nameOf(id))).join(', ')} <button data-tools="gw-remove" data-id="${i}">Xóa / chọn lại</button></p>`).join('')}<button class="nl-btn" data-tools="gw-save">Lưu danh sách nhóm</button></div></div>`;
+ root.innerHTML=`<div class="gw-layout"><div><p>${students().length} học sinh · ${used.size} đã xếp nhóm</p><div class="gw-roster">${students().map(u=>`<label class="nl-member"><input type="checkbox" class="gw-pick" value="${esc(u.id)}" ${used.has(u.id)?'disabled':''}>${esc(u.name)}</label>`).join('')}</div></div><div class="gw-side"><label class="nl-tool-field">Tên nhóm<input id="gw-name" maxlength="100"></label><label class="nl-tool-field">Nhóm trưởng<select id="gw-leader"></select></label><button class="nl-btn" data-tools="gw-add">Tạo nhóm</button>${draftTeams.map((t,i)=>`<p><b>${esc(t.name)}</b>: ${t.members.map(id=>esc(nameOf(id))).join(', ')} <button data-tools="gw-remove" data-id="${i}">Xóa / chọn lại</button></p>`).join('')}<button class="nl-btn" data-tools="gw-save">Lưu danh sách nhóm</button></div></div>`;
  const a=document.querySelector('#gw-assign');if(a)a.innerHTML=`<form id="gw-assign-form"><label class="nl-tool-field">Nhóm nhận bài<select name="team"><option value="all">Tất cả nhóm</option>${savedTeams.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select></label><label class="nl-tool-field">Tên bài<input name="title" required maxlength="120"></label><label class="nl-tool-field">Đề bài<textarea name="content" maxlength="30000"></textarea></label><label class="nl-tool-field">File đề bài<input type="file" name="files" multiple></label><label class="nl-tool-field">Hạn nộp<input type="datetime-local" name="deadline" required></label><button class="nl-btn" ${savedTeams.length?'':'disabled'}>Giao bài</button></form>`;
  }
  async function loadTeams(){const r=await sb().from('gw3_teams').select('*').eq('class_name',cls);if(r.error)throw r.error;savedTeams=r.data||[];}
@@ -442,7 +412,7 @@
  const n=selected.length, colors=['#3369e8','#d90435','#f5c518','#149b58'];
  if(!n){el.innerHTML='<div style="display:grid;place-items:center;height:100%;background:#e2e8f0">Chọn học sinh</div>';return;}
  const step=360/n, point=a=>[500+498*Math.cos(a*Math.PI/180),500+498*Math.sin(a*Math.PI/180)];
- el.innerHTML=`<svg viewBox="0 0 1000 1000" style="display:block;width:100%;height:100%" xmlns="http://www.w3.org/2000/svg">${selected.map((id,i)=>{const a=i*step,b=(i+1)*step,m=(a+b)/2, p=point(a),q=point(b), color=colors[i%4], left=m>90&&m<270;const name=nameOf(id);return `${n===1?`<circle cx="500" cy="500" r="498" fill="${color}"/>`:`<path d="M500 500 L${p.join(' ')} A498 498 0 ${step>180?1:0} 1 ${q.join(' ')} Z" fill="${color}"/>`}<text transform="translate(500 500) rotate(${m}) translate(${left?480:480} 0) rotate(${left?180:0})" text-anchor="${left?'start':'end'}" dominant-baseline="middle" fill="${i%4===2?'#171717':'white'}" font-size="${Math.min(52,Math.max(14,2200/n),680/Math.max(name.length,1))}" font-family="Arial,sans-serif">${esc(name)}</text>`;}).join('')}</svg>`;
+ el.innerHTML=`<svg viewBox="0 0 1000 1000" style="display:block;width:100%;height:100%" xmlns="http://www.w3.org/2000/svg">${selected.map((id,i)=>{const a=i*step,b=(i+1)*step,m=(a+b)/2, p=point(a),q=point(b), color=colors[i%4], left=m>90&&m<270;const name=nameOf(id);return `${n===1?`<circle cx="500" cy="500" r="498" fill="${color}"/>`:`<path d="M500 500 L${p.join(' ')} A498 498 0 ${step>180?1:0} 1 ${q.join(' ')} Z" fill="${color}"/>`}<text transform="translate(500 500) rotate(${m}) translate(${left?480:480} 0) rotate(${left?180:0})" text-anchor="${left?'start':'end'}" dominant-baseline="middle" fill="${i%4===2?'#171717':'white'}" font-size="${Math.min(52,Math.max(14,2200/n),680/Math.max(name.length,1))}" font-family="Be Vietnam Pro, Segoe UI, Arial, sans-serif">${esc(name)}</text>`;}).join('')}</svg>`;
  el.style.transform=`rotate(${angle}deg)`;
  }
   async function load() {
@@ -454,7 +424,7 @@
       if (me.role !== 'student' || !me.className) throw new Error('Chỉ học sinh đã được xếp lớp mới xem bài nhóm.');
       const [a, b, c] = await Promise.all([
         sb().from('group_activities').select('*').eq('class_name', me.className).order('created_at', {ascending:false}),
-        sb().from('group_activity_members').select('activity_id,student_id,group_number,score').eq('student_id',me.id),
+        sb().from('group_activity_members').select('activity_id,student_id,group_number,score,feedback').eq('student_id',me.id),
         sb().from('classroom_roster').select('student_id,full_name').eq('class_name',me.className),
       ]);
       if(a.error || b.error || c.error) throw new Error('Không đọc được bài nhóm: ' + (a.error || b.error || c.error).message);
@@ -581,7 +551,7 @@
     if (!title) throw new Error('Hãy nhập tên bài nhóm.');
 
     const ids = students().map(x => x.id);
-    if (!Number.isInteger(count) || count < 1 || count > 12) throw new Error("Số nhóm từ 1 đến 12");
+    if (!Number.isInteger(count) || count < 1 || count > Math.max(1,Math.floor(ids.length/2))) throw new Error("Số nhóm không phù hợp với sĩ số.");
     for(let i=ids.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [ids[i],ids[j]]=[ids[j],ids[i]];}
 
     if (ids.length < count) {
@@ -749,7 +719,7 @@
     }
 
     if(e.target.id==='gw-mode')paintManual();
-    if(e.target.classList.contains('gw-pick')){const picks=[...document.querySelectorAll('.gw-pick:checked')];if(picks.length>4){e.target.checked=false;return;}document.querySelector('#gw-leader').innerHTML=picks.map(x=>`<option value="${esc(x.value)}">${esc(nameOf(x.value))}</option>`).join('');}
+    if(e.target.classList.contains('gw-pick')){const picks=[...document.querySelectorAll('.gw-pick:checked')];document.querySelector('#gw-leader').innerHTML=picks.map(x=>`<option value="${esc(x.value)}">${esc(nameOf(x.value))}</option>`).join('');}
     if (e.target.id === 'nl-select-all') {
       selected = e.target.checked ? students().map(x => x.id) : [];
       paint();
@@ -771,7 +741,7 @@
       const action = b.dataset.tools;
 
       if (action === 'gw-download') {const r=await sb().storage.from('group-work').download(b.dataset.path);if(r.error)throw r.error;const u=URL.createObjectURL(r.data);const a=document.createElement('a');a.href=u;a.download=b.textContent.trim();a.click();setTimeout(()=>URL.revokeObjectURL(u),10000);}
-      if(action==='gw-add'){const members=[...document.querySelectorAll('.gw-pick:checked')].map(x=>x.value),name=document.querySelector('#gw-name').value.trim(),leader=document.querySelector('#gw-leader').value;if(members.length<2||members.length>4||!name)throw new Error('Chọn 2–4 học sinh và đặt tên nhóm');members.unshift(members.splice(members.indexOf(leader),1)[0]);draftTeams.push({name,members});paintManual();}
+      if(action==='gw-add'){const members=[...document.querySelectorAll('.gw-pick:checked')].map(x=>x.value),name=document.querySelector('#gw-name').value.trim(),leader=document.querySelector('#gw-leader').value;if(members.length<2||!name)throw new Error('Chọn ít nhất 2 học sinh và đặt tên nhóm');members.unshift(members.splice(members.indexOf(leader),1)[0]);draftTeams.push({name,members});paintManual();}
       if(action==='gw-remove'){draftTeams.splice(Number(b.dataset.id),1);paintManual();}
       if(action==='gw-save'){if(!draftTeams.length)throw new Error('Chưa tạo nhóm');const r=await sb().rpc('gw3_save',{class_arg:cls,teams:draftTeams});if(r.error)throw r.error;draftTeams=[];await loadTeams();paintManual();notify('Đã lưu nhóm','success');}
       if (action === 'spin') {if(spinning)return;spinning=true;try{await spin();}finally{spinning=false;}}
@@ -786,6 +756,7 @@
   });
 
   document.addEventListener('submit', async e => {
+    if(e.target.matches('.gw5-grade')){e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;try{await gradeV5(e.target);}catch(err){notify(err.message,'error');}finally{b.disabled=false;}return;}
     if(e.target.id==='gw-assign-form'){e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;try{await assignTeams(e.target);}catch(err){notify(err.message,'error');}finally{b.disabled=false;}return;}
     if(e.target.matches('.gw-submit')){e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;try{await submitGroup(e.target);}catch(err){notify(err.message,'error');}finally{b.disabled=false;}return;}
     if (e.target.id === 'nl-forum-form') {
