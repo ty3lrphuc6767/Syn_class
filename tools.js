@@ -55,7 +55,8 @@
     return `
       <div class="nl-tools" id="nl-tools-root">
         <div class="nl-tools-grid">
-          <section class="nl-tool-card">
+          <section class="nl-tool-card nl-full" style="grid-column:1/-1;min-width:0">
+            <style>.gw-layout{display:grid;grid-template-columns:minmax(0,65fr) minmax(0,35fr);gap:24px;align-items:start}.gw-roster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-height:560px;overflow:auto}.gw-roster .nl-member{min-width:0;white-space:normal;overflow-wrap:anywhere}.gw-side{min-width:0}.gw-assignment{margin-top:24px;padding-top:16px;border-top:1px solid #ddd}@media(max-width:900px){.gw-layout{grid-template-columns:1fr}.gw-roster{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.gw-roster{grid-template-columns:1fr}}</style>
             <span class="nl-pill">TOOLS · GIÁO VIÊN / ADMIN</span>
             <h2>Chia nhóm</h2>
             <p>Chọn lớp, nhập tên hoạt động và số nhóm. Hệ thống chỉ chia học sinh của đúng lớp đã chọn.</p>
@@ -89,7 +90,7 @@
               </label>
             </div>
 
-            <label class="nl-tool-field">Chế độ<select id="gw-mode"><option value="random">Ngẫu nhiên</option><option value="manual">Thủ công</option></select></label><div id="gw-manual" hidden></div><button class="nl-btn" data-tools="make-groups">Xem trước và chia nhóm</button><hr><h3>Giao bài cho nhóm đã lưu</h3><div id="gw-assign"></div>
+            <label class="nl-tool-field">Chế độ<select id="gw-mode"><option value="random">Ngẫu nhiên</option><option value="manual">Thủ công</option></select></label><div id="gw-manual" hidden></div><button class="nl-btn" data-tools="make-groups">Xem trước và chia nhóm</button><div class="gw-assignment"><h3>Giao bài cho nhóm đã lưu</h3><div id="gw-assign"></div></div>
           </section>
 
           <section class="nl-tool-card nl-full" style="grid-column:1/-1">
@@ -431,7 +432,7 @@
  root.hidden=document.querySelector('#gw-mode').value!=='manual';
  document.querySelector('[data-tools="make-groups"]').hidden=!root.hidden;
  const used=new Set(draftTeams.flatMap(t=>t.members));
- root.innerHTML=`<p>${students().length} học sinh · ${used.size} đã xếp nhóm</p><div style="max-height:280px;overflow:auto">${students().map(u=>`<label class="nl-member"><input type="checkbox" class="gw-pick" value="${esc(u.id)}" ${used.has(u.id)?'disabled':''}>${esc(u.name)}</label>`).join('')}</div><label class="nl-tool-field">Tên nhóm<input id="gw-name" maxlength="100"></label><label class="nl-tool-field">Nhóm trưởng<select id="gw-leader"></select></label><button class="nl-btn" data-tools="gw-add">Tạo nhóm (2–4 HS)</button>${draftTeams.map((t,i)=>`<p><b>${esc(t.name)}</b>: ${t.members.map(id=>esc(nameOf(id))).join(', ')} <button data-tools="gw-remove" data-id="${i}">Xóa / chọn lại</button></p>`).join('')}<button class="nl-btn" data-tools="gw-save">Lưu danh sách nhóm</button>`;
+ root.innerHTML=`<div class="gw-layout"><div><p>${students().length} học sinh · ${used.size} đã xếp nhóm</p><div class="gw-roster">${students().map(u=>`<label class="nl-member"><input type="checkbox" class="gw-pick" value="${esc(u.id)}" ${used.has(u.id)?'disabled':''}>${esc(u.name)}</label>`).join('')}</div></div><div class="gw-side"><label class="nl-tool-field">Tên nhóm<input id="gw-name" maxlength="100"></label><label class="nl-tool-field">Nhóm trưởng<select id="gw-leader"></select></label><button class="nl-btn" data-tools="gw-add">Tạo nhóm (2–4 HS)</button>${draftTeams.map((t,i)=>`<p><b>${esc(t.name)}</b>: ${t.members.map(id=>esc(nameOf(id))).join(', ')} <button data-tools="gw-remove" data-id="${i}">Xóa / chọn lại</button></p>`).join('')}<button class="nl-btn" data-tools="gw-save">Lưu danh sách nhóm</button></div></div>`;
  const a=document.querySelector('#gw-assign');if(a)a.innerHTML=`<form id="gw-assign-form"><label class="nl-tool-field">Nhóm nhận bài<select name="team"><option value="all">Tất cả nhóm</option>${savedTeams.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select></label><label class="nl-tool-field">Tên bài<input name="title" required maxlength="120"></label><label class="nl-tool-field">Đề bài<textarea name="content" maxlength="30000"></textarea></label><label class="nl-tool-field">File đề bài<input type="file" name="files" multiple></label><label class="nl-tool-field">Hạn nộp<input type="datetime-local" name="deadline" required></label><button class="nl-btn" ${savedTeams.length?'':'disabled'}>Giao bài</button></form>`;
  }
  async function loadTeams(){const r=await sb().from('gw3_teams').select('*').eq('class_name',cls);if(r.error)throw r.error;savedTeams=r.data||[];}
