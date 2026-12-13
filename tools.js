@@ -27,6 +27,7 @@
   let rosterNames = new Map();
   let posts = [];
   let angle = 0;
+  let draftTeams = [], savedTeams = [], spinning = false;
 
   const sb = () => window.NovaSupabase.client;
 
@@ -88,7 +89,7 @@
               </label>
             </div>
 
-            <label class="nl-tool-field">Chế độ<select id="gw-mode"><option value="random">Ngẫu nhiên</option><option value="manual">Thủ công</option></select></label><button class="nl-btn" data-tools="make-groups">Xem trước và chia nhóm</button>
+            <label class="nl-tool-field">Chế độ<select id="gw-mode"><option value="random">Ngẫu nhiên</option><option value="manual">Thủ công</option></select></label><div id="gw-manual" hidden></div><button class="nl-btn" data-tools="make-groups">Xem trước và chia nhóm</button><hr><h3>Giao bài cho nhóm đã lưu</h3><div id="gw-assign"></div>
           </section>
 
           <section class="nl-tool-card">
@@ -199,7 +200,7 @@
       const ownScore = studentGroupMembers.find(m => m.activity_id === g.id);
       return `<article class="nl-tool-card" style="margin-bottom:14px">
         <span class="nl-pill">NHÓM ${groupIndex + 1} · LỚP ${esc(g.class_name)}</span>
-        <h3 style="margin-top:9px">${esc(g.title)}</h3>
+        <h3 style="margin-top:9px">${esc(g.title)}</h3>${g.gw3_name?`<p><b>${esc(g.gw3_name)}</b></p><div style="white-space:pre-wrap">${esc(g.gw3_content||'')}</div>${(g.gw3_files||[]).map(f=>`<button class="nl-btn soft" data-tools="gw-download" data-path="${esc(f.path)}">${esc(f.name)}</button>`).join('')}`:''}
         <p>Hạn: ${esc(fmt(g.ends_at))} · ${g.status === 'completed' ? 'Đã chấm' : (Date.now() > new Date(g.ends_at).getTime() ? 'Đã hết hạn' : 'Đang thực hiện')}</p>
         <p><b>Thành viên nhóm:</b> ${participantIds.map(id => esc(rosterNames.get(id) || (id === me.id ? me.name : 'Học sinh'))).join(', ')}</p>
         ${submissionHtml(g,groupIndex+1,participantIds[0]===me.id)}
@@ -362,6 +363,7 @@
       document.querySelector('#nl-tools-history').innerHTML = historyHtml();
 
       paintWheel();
+      paintManual();
       return;
     }
 
@@ -427,11 +429,21 @@
       `;
   }
 
-  function paintWheel() {
+  function paintManual(){
+ const root=document.querySelector('#gw-manual'); if(!root)return;
+ root.hidden=document.querySelector('#gw-mode').value!=='manual';
+ document.querySelector('[data-tools="make-groups"]').hidden=!root.hidden;
+ const used=new Set(draftTeams.flatMap(t=>t.members));
+ root.innerHTML=`<p>${students().length} học sinh · ${used.size} đã xếp nhóm</p><div style="max-height:280px;overflow:auto">${students().map(u=>`<label class="nl-member"><input type="checkbox" class="gw-pick" value="${esc(u.id)}" ${used.has(u.id)?'disabled':''}>${esc(u.name)}</label>`).join('')}</div><label class="nl-tool-field">Tên nhóm<input id="gw-name" maxlength="100"></label><label class="nl-tool-field">Nhóm trưởng<select id="gw-leader"></select></label><button class="nl-btn" data-tools="gw-add">Tạo nhóm (2–4 HS)</button>${draftTeams.map((t,i)=>`<p><b>${esc(t.name)}</b>: ${t.members.map(id=>esc(nameOf(id))).join(', ')} <button data-tools="gw-remove" data-id="${i}">Xóa / chọn lại</button></p>`).join('')}<button class="nl-btn" data-tools="gw-save">Lưu danh sách nhóm</button>`;
+ const a=document.querySelector('#gw-assign');if(a)a.innerHTML=`<form id="gw-assign-form"><label class="nl-tool-field">Nhóm nhận bài<select name="team"><option value="all">Tất cả nhóm</option>${savedTeams.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select></label><label class="nl-tool-field">Tên bài<input name="title" required maxlength="120"></label><label class="nl-tool-field">Đề bài<textarea name="content" maxlength="30000"></textarea></label><label class="nl-tool-field">File đề bài<input type="file" name="files" multiple></label><label class="nl-tool-field">Hạn nộp<input type="datetime-local" name="deadline" required></label><button class="nl-btn" ${savedTeams.length?'':'disabled'}>Giao bài</button></form>`;
+ }
+ async function loadTeams(){const r=await sb().from('gw3_teams').select('*').eq('class_name',cls);if(r.error)throw r.error;savedTeams=r.data||[];}
+ async function assignTeams(form){const f=form.elements, targets=savedTeams.filter(t=>f.team.value==='all'||t.id===f.team.value), files=[...f.files.files], content=f.content.value.trim();if(!targets.length||(!content&&!files.length)||files.length>5||files.some(x=>x.size>10485760))throw new Error('Kiểm tra nhóm, đề bài và giới hạn 5 file / 10 MB');const deadline=new Date(f.deadline.value);if(!(deadline>Date.now()))throw new Error('Hạn nộp phải ở tương lai');for(const t of targets){const r=await sb().rpc('gw3_assign',{team_id:t.id,assignment_title:f.title.value,assignment_content:content,deadline:deadline.toISOString()});if(r.error)throw r.error;const uploaded=[];for(const file of files){const path=r.data+'/1/teacher-'+crypto.randomUUID();const u=await sb().storage.from('group-work').upload(path,file);if(u.error)throw u.error;uploaded.push({path,name:file.name});}if(uploaded.length){const u=await sb().rpc('gw3_attach',{activity:r.data,attachments:uploaded});if(u.error)throw u.error;}}await load();paint();notify('Đã giao bài','success');}
+ function paintWheel() {
     const el = document.querySelector('#nl-wheel');
     if (!el) return;
 
-    const n = Math.max(selected.length, 2);
+    const n = Math.max(selected.length, 1);
     const colors = ['#2579e8', '#6d5ce8', '#1ba784', '#f19c36', '#d85b94', '#2aa7bd'];
 
     el.style.background = `conic-gradient(
@@ -440,7 +452,9 @@
       ).join(',')}
     )`;
 
-    el.style.transform = `rotate(${angle}deg)`;
+    el.style.position='relative';el.style.transition='transform 4s cubic-bezier(.12,.65,.12,1)';
+ el.innerHTML=selected.map((id,i)=>`<div style="position:absolute;left:50%;top:50%;width:46%;transform-origin:0 50%;transform:rotate(${(i+.5)*360/n-90}deg);text-align:right;padding-right:6px;color:white;font-weight:600;font-size:${n>25?9:12}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(nameOf(id))}</div>`).join('');
+ el.style.transform = `rotate(${angle}deg)`;
   }
 
   async function load() {
@@ -475,6 +489,7 @@
     }
 
     if (page === 'tools') {
+      await loadTeams();
       const qbank = await sb().from('lucky_quiz_questions')
         .select('question_text,options,correct_index')
         .eq('class_name',classFilter).eq('enabled',true);
@@ -509,7 +524,7 @@
     users = allUsers;
     notify = toast;
     // Mỗi lượt mở mục Tools bắt đầu từ đúng lớp và quyền của tài khoản hiện tại.
-    selected = [];
+    selected = []; draftTeams=[]; savedTeams=[];
     sessions = [];
     groups = [];
     studentGroupMembers = [];
@@ -571,7 +586,7 @@
 
     // Tâm phần trúng phải nằm đúng mũi tên ở vị trí 12 giờ.
     const index = selected.indexOf(student);
-    const segment = 360 / Math.max(selected.length, 2);
+    const segment = 360 / Math.max(selected.length, 1);
     const desired = (360 - (index + 0.5) * segment) % 360;
     const normalized = ((angle % 360) + 360) % 360;
     angle += 1440 + ((desired - normalized + 360) % 360);
@@ -765,10 +780,12 @@
         notify('Bạn không được truy cập lớp này.', 'error');
         return;
       }
-      selected = [];
+      selected = []; draftTeams=[];
       load().then(paint).catch(err => notify(err.message || 'Không tải được dữ liệu lớp.', 'error'));
     }
 
+    if(e.target.id==='gw-mode')paintManual();
+    if(e.target.classList.contains('gw-pick')){const picks=[...document.querySelectorAll('.gw-pick:checked')];if(picks.length>4){e.target.checked=false;return;}document.querySelector('#gw-leader').innerHTML=picks.map(x=>`<option value="${esc(x.value)}">${esc(nameOf(x.value))}</option>`).join('');}
     if (e.target.id === 'nl-select-all') {
       selected = e.target.checked ? students().map(x => x.id) : [];
       paint();
@@ -790,7 +807,10 @@
       const action = b.dataset.tools;
 
       if (action === 'gw-download') {const r=await sb().storage.from('group-work').download(b.dataset.path);if(r.error)throw r.error;const u=URL.createObjectURL(r.data);const a=document.createElement('a');a.href=u;a.download=b.textContent.trim();a.click();setTimeout(()=>URL.revokeObjectURL(u),10000);}
-      if (action === 'spin') await spin();
+      if(action==='gw-add'){const members=[...document.querySelectorAll('.gw-pick:checked')].map(x=>x.value),name=document.querySelector('#gw-name').value.trim(),leader=document.querySelector('#gw-leader').value;if(members.length<2||members.length>4||!name)throw new Error('Chọn 2–4 học sinh và đặt tên nhóm');members.unshift(members.splice(members.indexOf(leader),1)[0]);draftTeams.push({name,members});paintManual();}
+      if(action==='gw-remove'){draftTeams.splice(Number(b.dataset.id),1);paintManual();}
+      if(action==='gw-save'){if(!draftTeams.length)throw new Error('Chưa tạo nhóm');const r=await sb().rpc('gw3_save',{class_arg:cls,teams:draftTeams});if(r.error)throw r.error;draftTeams=[];await loadTeams();paintManual();notify('Đã lưu nhóm','success');}
+      if (action === 'spin') {if(spinning)return;spinning=true;try{await spin();await new Promise(r=>setTimeout(r,4100));}finally{spinning=false;}}
       if (action === 'make-groups') await makeGroups();
       if (action === 'no-response') await noResponse(b.dataset.id);
       if (action === 'score-group') await scoreGroupMembers(b.dataset.id);
@@ -802,6 +822,7 @@
   });
 
   document.addEventListener('submit', async e => {
+    if(e.target.id==='gw-assign-form'){e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;try{await assignTeams(e.target);}catch(err){notify(err.message,'error');}finally{b.disabled=false;}return;}
     if(e.target.matches('.gw-submit')){e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;try{await submitGroup(e.target);}catch(err){notify(err.message,'error');}finally{b.disabled=false;}return;}
     if (e.target.id === 'nl-forum-form') {
       e.preventDefault();
