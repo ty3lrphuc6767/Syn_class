@@ -210,11 +210,11 @@
 
   async function loadSubmissions(){
     submissions=[]; if(!groups.length)return;
-    const r=await sb().from('group_work_submissions').select('*').in('activity_id',groups.map(g=>g.id)).order('created_at',{ascending:false});
-    if(r.error)throw r.error; submissions=r.data||[];
+    for(let i=0;i<groups.length;i+=40){const r=await sb().from('group_work_submissions').select('*').in('activity_id',groups.slice(i,i+40).map(g=>g.id)).order('created_at',{ascending:false});
+    if(r.error)throw r.error; submissions.push(...(r.data||[]));}
   }
   function submissionHtml(g,n,leader){
-    const history=submissions.filter(x=>x.activity_id===g.id&&x.group_number===n);
+    const history=submissions.filter(x=>x.activity_id===g.id&&Number(x.group_number)===n);
     const show=x=>`<div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.content)}</div>${(x.files||[]).filter(f=>typeof f.path==='string'&&f.path.startsWith(g.id+'/'+n+'/')).map(f=>`<button type="button" class="nl-btn soft" data-tools="gw-download" data-path="${esc(f.path)}">${esc(f.name)}</button>`).join('')}<small>${esc(fmt(x.created_at))}</small>`;
     return `<div style="margin:12px 0"><b>Nhóm ${n} · ${history.length?'Đã nộp':'Chưa nộp'}</b>${history.length?show(history[0]):''}${history.length>1?`<details><summary>Lịch sử (${history.length})</summary>${history.slice(1).map(show).join('<hr>')}</details>`:''}${leader&&g.status!=='completed'&&Date.now()<=new Date(g.ends_at).getTime()?`<form class="gw-submit" data-id="${esc(g.id)}" data-group="${n}"><label class="nl-tool-field">Nội dung<textarea name="content" maxlength="30000">${esc(history[0]?.content||'')}</textarea></label><label class="nl-tool-field">Tệp đính kèm (tối đa 5 tệp, 10 MB/tệp)<input type="file" name="files" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.zip,.txt"></label><button class="nl-btn">Nộp bài nhóm</button></form>`:''}</div>`;
   }
@@ -269,7 +269,7 @@
   }
 
   function groupResultHtml(){
-    return groups.length ? groups.map(g=>`<article class="nl-tool-card" style="margin:12px 0"><h3>${esc(g.title)} · ${esc(g.gw3_name||g.class_name)}</h3><p>Hạn nộp: ${esc(fmt(g.ends_at))}</p>${(g.groups||[]).map((part,i)=>{const n=i+1, submitted=submissions.some(x=>x.activity_id===g.id&&x.group_number===n);return `<section style="padding:12px;border:1px solid #bbb;border-radius:10px;margin:10px 0"><p>${part.map(id=>esc(nameOf(id))).join(', ')}</p>${submissionHtml(g,n,false)}${submitted?`<form class="gw5-grade" data-id="${esc(g.id)}" data-group="${n}"><label>Điểm chung (0–10)<input name="common" type="number" min="0" max="10" step="0.1"></label><details><summary>Điểm riêng (ưu tiên nếu nhập)</summary>${part.map(id=>`<label class="nl-tool-field">${esc(nameOf(id))}<input name="${esc(id)}" type="number" min="0" max="10" step="0.1"></label>`).join('')}</details><label class="nl-tool-field">Nhận xét<textarea name="feedback" maxlength="3000"></textarea></label><button class="nl-btn">Lưu điểm nhóm</button></form>`:''}</section>`}).join('')}</article>`).join(''):'<p>Chưa có bài nhóm.</p>';
+    return groups.length ? groups.map(g=>`<article class="nl-tool-card" style="margin:12px 0"><h3>${esc(g.title)} · ${esc(g.gw3_name||g.class_name)}</h3><p>Hạn nộp: ${esc(fmt(g.ends_at))}</p>${(g.groups||[]).map((part,i)=>{const n=i+1, submitted=submissions.some(x=>x.activity_id===g.id&&Number(x.group_number)===n);return `<section style="padding:12px;border:1px solid #bbb;border-radius:10px;margin:10px 0"><details><summary style="cursor:pointer">Nhóm ${n} · ${submitted?'Xem bài và chấm':'Chưa nộp'} · ${part.map(id=>esc(nameOf(id))).join(', ')}</summary>${submissionHtml(g,n,false)}${submitted?`<form class="gw5-grade" data-id="${esc(g.id)}" data-group="${n}"><label>Điểm chung (0–10)<input name="common" type="number" min="0" max="10" step="0.1"></label><details><summary>Điểm riêng (ưu tiên nếu nhập)</summary>${part.map(id=>`<label class="nl-tool-field">${esc(nameOf(id))}<input name="${esc(id)}" type="number" min="0" max="10" step="0.1"></label>`).join('')}</details><label class="nl-tool-field">Nhận xét<textarea name="feedback" maxlength="3000"></textarea></label><button class="nl-btn">Lưu điểm nhóm</button></form>`:''}</details></section>`}).join('')}</article>`).join(''):'<p>Chưa có bài nhóm.</p>';
   }
   async function gradeV5(form){
     const g=groups.find(x=>x.id===form.dataset.id), n=Number(form.dataset.group), f=form.elements;
@@ -277,11 +277,37 @@
     const r=await sb().rpc('gw5_grade',{activity:g.id,group_no:n,scores,comment_text:f.feedback.value});if(r.error)throw r.error;notify('Đã lưu điểm và nhận xét','success');await load();paint();
   }
 
+  let reviews=[], reviewError='';
+  async function loadReviews(){
+    reviews=[]; reviewError='';
+    try{
+      for(let i=0;i<sessions.length;i+=50){
+        const r=await sb().from('lucky_quiz_attempts').select('*').in('session_id',sessions.slice(i,i+50).map(s=>s.id));
+        if(r.error)throw r.error;
+        reviews.push(...r.data.filter(a=>a.outcome!=='no_response'));
+      }
+    }catch(e){reviewError=e.message;}
+  }
+  function quizReviews(){
+    if(reviewError)return '<p>Không tải được bài Quiz. '+esc(reviewError)+'</p>';
+    return reviews.map(a=>{
+      const s=sessions.find(x=>x.id===a.session_id);
+      return `<details class="nl-tool-card"><summary style="cursor:pointer">${esc(nameOf(a.student_id))} · ${fmt(a.submitted_at)} · Đúng ${esc(a.correct_count)}/${esc(a.total_questions)} · ${a.review_score==null?'Chưa chấm':esc(a.review_score)+'/10'}</summary>
+      ${s.questions.map((q,i)=>`<p><b>${i+1}. ${esc(q.text)}</b></p>${q.options.map((opt,j)=>`<div>${a.answers[i]===j?'✓ HS chọn · ':''}${esc(opt)}</div>`).join('')}`).join('')}
+      <form class="v6-review" data-id="${esc(a.id)}">
+      <label class="nl-tool-field">Điểm Quiz (0–10)<input required type="number" name="mark" min="0" max="10" step="0.1" value="${esc(a.review_score)}"></label>
+      <label class="nl-tool-field">Nhận xét<textarea name="note" maxlength="3000">${esc(a.review_note)}</textarea></label>
+      <button class="nl-btn">Lưu điểm Quiz</button></form></details>`;
+    }).join('')||'<p>Chưa có bài Quiz đã nộp.</p>';
+  }
   function historyHtml() {
     const open = sessions.filter(x => x.status === 'open');
 
     return `
-      ${groupResultHtml()}
+      <label>Lớp <select id="v6-class">${allowed().map(c=>`<option ${c===cls?'selected':''} value="${esc(c)}">${esc(c)}</option>`).join('')}</select></label>
+      <button type="button" class="nl-btn soft" data-tools="v6-refresh">Tải lại bài nộp</button>
+      <h3>Bài nhóm · ${esc(cls)}</h3>${groupResultHtml()}
+      <h3>Quiz đã nộp</h3>${quizReviews()}
 
       ${open.length ? `
         <table class="nl-tool-table">
@@ -472,7 +498,7 @@
     if (b.error) throw new Error('Không tải được bài nhóm: ' + b.error.message);
     sessions = a.data || [];
     groups = b.data || [];
-    if(page==='tools') await loadSubmissions();
+    if(page==='tools') await Promise.all([loadSubmissions(),loadReviews()]);
   }
 
   async function mount(requested, profile, classList, allUsers, toast) {
@@ -708,7 +734,7 @@
   document.addEventListener('change', e => {
     if (!e.target.closest('#nl-tools-root')) return;
 
-    if (e.target.id === 'nl-wheel-class' || e.target.id === 'nl-group-class' || e.target.id === 'nl-forum-class') {
+    if (e.target.id === 'v6-class' || e.target.id === 'nl-wheel-class' || e.target.id === 'nl-group-class' || e.target.id === 'nl-forum-class') {
       cls = e.target.value;
       if (!allowed().includes(cls)) {
         notify('Bạn không được truy cập lớp này.', 'error');
@@ -739,6 +765,7 @@
       b.disabled = true;
 
       const action = b.dataset.tools;
+      if(action==='v6-refresh'){await load();paint();}
 
       if (action === 'gw-download') {const r=await sb().storage.from('group-work').download(b.dataset.path);if(r.error)throw r.error;const u=URL.createObjectURL(r.data);const a=document.createElement('a');a.href=u;a.download=b.textContent.trim();a.click();setTimeout(()=>URL.revokeObjectURL(u),10000);}
       if(action==='gw-add'){const members=[...document.querySelectorAll('.gw-pick:checked')].map(x=>x.value),name=document.querySelector('#gw-name').value.trim(),leader=document.querySelector('#gw-leader').value;if(members.length<2||!name)throw new Error('Chọn ít nhất 2 học sinh và đặt tên nhóm');members.unshift(members.splice(members.indexOf(leader),1)[0]);draftTeams.push({name,members});paintManual();}
@@ -756,6 +783,17 @@
   });
 
   document.addEventListener('submit', async e => {
+    if(e.target.matches('.v6-review')){
+      e.preventDefault();
+      const form=e.target, button=form.querySelector('button');
+      button.disabled=true;
+      try{
+        const r=await sb().rpc('syn_v6_review',{attempt:form.dataset.id,mark:Number(form.elements.mark.value),note:form.elements.note.value});
+        if(r.error)throw r.error;
+        await loadReviews();paint();notify('Đã lưu điểm Quiz','success');
+      }catch(err){notify(err.message,'error');}finally{button.disabled=false;}
+      return;
+    }
     if(e.target.matches('.gw5-grade')){e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;try{await gradeV5(e.target);}catch(err){notify(err.message,'error');}finally{b.disabled=false;}return;}
     if(e.target.id==='gw-assign-form'){e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;try{await assignTeams(e.target);}catch(err){notify(err.message,'error');}finally{b.disabled=false;}return;}
     if(e.target.matches('.gw-submit')){e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;try{await submitGroup(e.target);}catch(err){notify(err.message,'error');}finally{b.disabled=false;}return;}
